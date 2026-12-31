@@ -1,26 +1,37 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-# One-command setup for Oracle Cloud Always-Free Ubuntu VM (ARM64 / x86_64)
+# One-command setup for Oracle Cloud Always-Free VM (Ubuntu apt-get OR Oracle Linux dnf)
 # Runs Post Template Creator 24/7 on port 80 (via Caddy) and 8181 (FastAPI)
 
 APP_DIR="${APP_DIR:-$HOME/universal-insta-studio}"
 REPO_URL="https://github.com/Mehulnayaka1/universal-insta-studio.git"
 
 echo "=== 1. Installing system packages (Python, Node 22, Git, Caddy) ==="
-sudo apt-get update -y
-sudo apt-get install -y curl git python3 python3-venv python3-pip libgl1 libglib2.0-0
-
-if ! command -v node >/dev/null 2>&1 || [ "$(node -v | cut -d. -f1 | tr -d v)" -lt 20 ]; then
-  curl -fsSL https://deb.nodesource.com/setup_22.x | sudo -E bash -
-  sudo apt-get install -y nodejs
-fi
-
-if ! command -v caddy >/dev/null 2>&1; then
-  sudo apt-get install -y debian-keyring debian-archive-keyring apt-transport-https
-  curl -1sLf 'https://dl.cloudsmith.io/public/caddy/stable/gpg.key' | sudo gpg --dearmor -o /usr/share/keyrings/caddy-stable-archive-keyring.gpg
-  curl -1sLf 'https://dl.cloudsmith.io/public/caddy/stable/debian.deb.txt' | sudo tee /etc/apt/sources.list.d/caddy-stable.list
-  sudo apt-get update -y && sudo apt-get install -y caddy
+if command -v apt-get >/dev/null 2>&1; then
+  sudo apt-get update -y
+  sudo apt-get install -y curl git python3 python3-venv python3-pip libgl1 libglib2.0-0
+  if ! command -v node >/dev/null 2>&1 || [ "$(node -v | cut -d. -f1 | tr -d v)" -lt 20 ]; then
+    curl -fsSL https://deb.nodesource.com/setup_22.x | sudo -E bash -
+    sudo apt-get install -y nodejs
+  fi
+  if ! command -v caddy >/dev/null 2>&1; then
+    sudo apt-get install -y debian-keyring debian-archive-keyring apt-transport-https
+    curl -1sLf 'https://dl.cloudsmith.io/public/caddy/stable/gpg.key' | sudo gpg --dearmor -o /usr/share/keyrings/caddy-stable-archive-keyring.gpg
+    curl -1sLf 'https://dl.cloudsmith.io/public/caddy/stable/debian.deb.txt' | sudo tee /etc/apt/sources.list.d/caddy-stable.list
+    sudo apt-get update -y && sudo apt-get install -y caddy
+  fi
+elif command -v dnf >/dev/null 2>&1; then
+  sudo dnf install -y curl git python3 python3-pip mesa-libGL glib2
+  if ! command -v node >/dev/null 2>&1 || [ "$(node -v | cut -d. -f1 | tr -d v)" -lt 20 ]; then
+    curl -fsSL https://rpm.nodesource.com/setup_22.x | sudo bash -
+    sudo dnf install -y nodejs
+  fi
+  if ! command -v caddy >/dev/null 2>&1; then
+    sudo dnf install -y 'dnf-command(copr)' || true
+    sudo dnf copr enable -y @caddy/caddy || true
+    sudo dnf install -y caddy
+  fi
 fi
 
 echo "=== 2. Cloning / updating repository ==="
@@ -79,7 +90,12 @@ sudo systemctl enable --now caddy
 sudo systemctl restart caddy
 
 echo "=== 7. Opening firewall ports (80, 443, 8181) ==="
-if command -v iptables >/dev/null 2>&1; then
+if command -v firewall-cmd >/dev/null 2>&1; then
+  sudo firewall-cmd --permanent --add-service=http || true
+  sudo firewall-cmd --permanent --add-service=https || true
+  sudo firewall-cmd --permanent --add-port=8181/tcp || true
+  sudo firewall-cmd --reload || true
+elif command -v iptables >/dev/null 2>&1; then
   sudo iptables -I INPUT 6 -m state --state NEW -p tcp --dport 80 -j ACCEPT || true
   sudo iptables -I INPUT 6 -m state --state NEW -p tcp --dport 443 -j ACCEPT || true
   sudo iptables -I INPUT 6 -m state --state NEW -p tcp --dport 8181 -j ACCEPT || true
