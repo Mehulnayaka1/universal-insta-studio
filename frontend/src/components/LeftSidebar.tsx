@@ -43,7 +43,7 @@ export function LeftSidebar() {
   }, [query])
 
   return (
-    <aside className="w-72 bg-slate-900 border-r border-slate-800 flex flex-col h-full shrink-0">
+    <aside className="w-full lg:w-72 bg-slate-900 border-r border-slate-800 flex flex-col h-full shrink-0">
       <div className="grid grid-cols-3 border-b border-slate-800 text-xs font-medium">
         <button
           onClick={() => setTab('templates')}

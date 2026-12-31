@@ -47,6 +47,7 @@ export default function App() {
 
   const [targetFrames, setTargetFrames] = useState<string>('')
   const [exportMenuOpen, setExportMenuOpen] = useState(false)
+  const [mobilePanel, setMobilePanel] = useState<'canvas' | 'left' | 'right'>('canvas')
 
   const refreshTeamTemplates = async () => {
     try {
@@ -87,6 +88,7 @@ export default function App() {
       const data = await res.json()
       if (!res.ok || !data.ok) throw new Error(data.detail || 'Analysis failed')
       loadAnalysisResult(data, imageBase64)
+      setMobilePanel('canvas')
     } catch (err: any) {
       setAnalyzing(false, `Scan error: ${err.message}`)
     }
@@ -132,10 +134,10 @@ export default function App() {
   }
 
   return (
-    <div className="h-screen w-screen flex flex-col bg-slate-950 text-slate-100 select-none">
+    <div className="h-[100dvh] w-screen flex flex-col bg-slate-950 text-slate-100 select-none overflow-hidden">
       {/* Top Toolbar */}
-      <header className="h-14 border-b border-slate-800 bg-slate-900/95 px-3 flex items-center gap-2 shrink-0">
-        <div className="flex items-center gap-2 pr-2 border-r border-slate-800">
+      <header className="h-14 border-b border-slate-800 bg-slate-900/95 px-2.5 flex items-center gap-2 shrink-0 overflow-x-auto">
+        <div className="flex items-center gap-2 pr-2 border-r border-slate-800 shrink-0">
           <div className="w-7 h-7 rounded-lg bg-indigo-600 flex items-center justify-center">
             <Layers className="w-4 h-4 text-white" />
           </div>
@@ -143,13 +145,13 @@ export default function App() {
         </div>
 
         {/* Upload Reference & Target Frame Count */}
-        <label className="flex items-center gap-1.5 bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-medium px-3 py-1.5 rounded-md cursor-pointer transition">
+        <label className="flex items-center gap-1.5 bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-medium px-3 py-1.5 rounded-md cursor-pointer transition shrink-0">
           <Sparkles className="w-3.5 h-3.5" />
-          {isAnalyzing ? 'Scanning...' : 'Scan Ref Post'}
+          {isAnalyzing ? 'Scanning...' : 'Scan Ref'}
           <input type="file" accept="image/png,image/jpeg,image/webp" onChange={handleUploadRef} className="hidden" />
         </label>
 
-        <div className="flex items-center gap-1 bg-slate-950 border border-slate-800 rounded-md px-2 py-1 text-xs">
+        <div className="flex items-center gap-1 bg-slate-950 border border-slate-800 rounded-md px-2 py-1 text-xs shrink-0">
           <span className="text-slate-400">Frames:</span>
           <input
             type="number"
@@ -158,7 +160,7 @@ export default function App() {
             placeholder="Auto"
             value={targetFrames}
             onChange={(e) => setTargetFrames(e.target.value)}
-            className="w-11 bg-transparent text-slate-100 focus:outline-none text-center"
+            className="w-10 bg-transparent text-slate-100 focus:outline-none text-center"
           />
           {refImageBase64 && (
             <button
@@ -178,7 +180,7 @@ export default function App() {
             const [w, h] = e.target.value.split('x').map(Number)
             if (w && h) setCanvasSize(w, h, true)
           }}
-          className="bg-slate-950 border border-slate-800 rounded-md px-2 py-1.5 text-xs text-slate-200"
+          className="bg-slate-950 border border-slate-800 rounded-md px-2 py-1.5 text-xs text-slate-200 shrink-0"
         >
           {SIZE_PRESETS.map((p) => (
             <option key={p.label} value={`${p.width}x${p.height}`}>
@@ -194,8 +196,8 @@ export default function App() {
 
         {/* Reference Overlay Opacity QA */}
         {refImageBase64 && (
-          <div className="flex items-center gap-1.5 bg-slate-950 border border-slate-800 rounded-md px-2.5 py-1 text-xs">
-            <span className="text-slate-400">Ref Overlay:</span>
+          <div className="flex items-center gap-1.5 bg-slate-950 border border-slate-800 rounded-md px-2.5 py-1 text-xs shrink-0">
+            <span className="text-slate-400">Overlay:</span>
             <input
               type="range"
               min={0}
@@ -203,21 +205,24 @@ export default function App() {
               step={0.05}
               value={refOpacity}
               onChange={(e) => setRefOpacity(Number(e.target.value))}
-              className="w-20 accent-amber-400"
+              className="w-16 accent-amber-400"
             />
             <span className="w-8 text-right font-mono text-[11px]">{Math.round(refOpacity * 100)}%</span>
           </div>
         )}
 
         <button
-          onClick={() => setDrawMode(!drawMode)}
-          className={`flex items-center gap-1 text-xs px-2.5 py-1.5 rounded-md border ${drawMode ? 'bg-sky-600 border-sky-400 text-white' : 'bg-slate-950 border-slate-800 text-slate-300 hover:text-white'}`}
+          onClick={() => {
+            setDrawMode(!drawMode)
+            setMobilePanel('canvas')
+          }}
+          className={`flex items-center gap-1 text-xs px-2.5 py-1.5 rounded-md border shrink-0 ${drawMode ? 'bg-sky-600 border-sky-400 text-white' : 'bg-slate-950 border-slate-800 text-slate-300 hover:text-white'}`}
           title="Draw a missing photo frame box on canvas"
         >
-          <SquareDashedMousePointer className="w-3.5 h-3.5" /> Draw Box
+          <SquareDashedMousePointer className="w-3.5 h-3.5" /> <span className="hidden sm:inline">Draw Box</span>
         </button>
 
-        <div className="ml-auto flex items-center gap-1.5">
+        <div className="ml-auto flex items-center gap-1.5 shrink-0">
           <button onClick={undo} className="p-1.5 rounded hover:bg-slate-800 text-slate-300" title="Undo">
             <Undo2 className="w-4 h-4" />
           </button>
@@ -225,7 +230,7 @@ export default function App() {
             <Redo2 className="w-4 h-4" />
           </button>
 
-          <div className="flex items-center gap-1 bg-slate-950 border border-slate-800 rounded px-1.5 py-1 text-xs">
+          <div className="hidden sm:flex items-center gap-1 bg-slate-950 border border-slate-800 rounded px-1.5 py-1 text-xs">
             <button onClick={() => setZoom(zoom - 0.1)} className="text-slate-400 hover:text-white">
               <ZoomOut className="w-3.5 h-3.5" />
             </button>
@@ -239,7 +244,7 @@ export default function App() {
             onClick={handleSaveToLibrary}
             className="flex items-center gap-1 bg-slate-800 hover:bg-slate-700 text-slate-100 text-xs px-2.5 py-1.5 rounded-md"
           >
-            <Save className="w-3.5 h-3.5 text-emerald-400" /> Save Template
+            <Save className="w-3.5 h-3.5 text-emerald-400" /> <span className="hidden sm:inline">Save</span>
           </button>
 
           <div className="relative">
@@ -293,15 +298,43 @@ export default function App() {
         </div>
       </header>
 
-      {/* Main Workspace */}
-      <div className="flex-1 flex overflow-hidden">
-        <LeftSidebar />
+      {/* Main Workspace (Responsive: 3-column on lg+, drawer-switched on mobile) */}
+      <div className="relative flex-1 flex overflow-hidden">
+        <div className={`${mobilePanel === 'left' ? 'flex absolute inset-0 z-30 w-full' : 'hidden'} lg:static lg:flex lg:w-auto`}>
+          <LeftSidebar />
+        </div>
+
         <CanvasStage ref={stageRef} />
-        <RightInspector />
+
+        <div className={`${mobilePanel === 'right' ? 'flex absolute inset-0 z-30 w-full justify-end bg-black/50' : 'hidden'} lg:static lg:flex lg:w-auto`}>
+          <RightInspector />
+        </div>
       </div>
 
-      {/* Status Footer */}
-      <footer className="h-7 border-t border-slate-800 bg-slate-900 px-3 flex items-center justify-between text-[11px] text-slate-400 shrink-0">
+      {/* Mobile Bottom Navigation */}
+      <nav className="lg:hidden h-12 border-t border-slate-800 bg-slate-900 grid grid-cols-3 text-xs font-medium shrink-0">
+        <button
+          onClick={() => setMobilePanel('canvas')}
+          className={`flex items-center justify-center gap-1.5 ${mobilePanel === 'canvas' ? 'text-indigo-400 bg-slate-800/70' : 'text-slate-400'}`}
+        >
+          Canvas
+        </button>
+        <button
+          onClick={() => setMobilePanel(mobilePanel === 'left' ? 'canvas' : 'left')}
+          className={`flex items-center justify-center gap-1.5 ${mobilePanel === 'left' ? 'text-indigo-400 bg-slate-800/70' : 'text-slate-400'}`}
+        >
+          Templates & Brand
+        </button>
+        <button
+          onClick={() => setMobilePanel(mobilePanel === 'right' ? 'canvas' : 'right')}
+          className={`flex items-center justify-center gap-1.5 ${mobilePanel === 'right' ? 'text-indigo-400 bg-slate-800/70' : 'text-slate-400'}`}
+        >
+          Layers & Edit
+        </button>
+      </nav>
+
+      {/* Status Footer (Desktop) */}
+      <footer className="hidden lg:flex h-7 border-t border-slate-800 bg-slate-900 px-3 items-center justify-between text-[11px] text-slate-400 shrink-0">
         <span>{statusMessage}</span>
         <span>{width} × {height} px • 100% Free Local Vision & LaMa ONNX</span>
       </footer>

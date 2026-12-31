@@ -104,7 +104,7 @@ export const useEditorStore = create<EditorState>((set, get) => ({
     },
   ],
   selectedIds: [],
-  zoom: 0.55,
+  zoom: typeof window !== 'undefined' && window.innerWidth < 768 ? 0.3 : 0.55,
   refImageBase64: null,
   refOpacity: 0,
   drawMode: false,

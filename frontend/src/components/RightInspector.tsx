@@ -61,7 +61,7 @@ export function RightInspector() {
   }
 
   return (
-    <aside className="w-80 bg-slate-900 border-l border-slate-800 flex flex-col h-full shrink-0">
+    <aside className="w-full sm:w-80 bg-slate-900 border-l border-slate-800 flex flex-col h-full shrink-0">
       {/* Properties Section */}
       <div className="p-3 border-b border-slate-800 overflow-y-auto max-h-[54%] space-y-3">
         <div className="flex items-center justify-between">
