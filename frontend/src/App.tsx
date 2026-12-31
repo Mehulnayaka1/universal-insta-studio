@@ -48,6 +48,22 @@ export default function App() {
   const [targetFrames, setTargetFrames] = useState<string>('')
   const [exportMenuOpen, setExportMenuOpen] = useState(false)
   const [mobilePanel, setMobilePanel] = useState<'canvas' | 'left' | 'right'>('canvas')
+  const [updatingServer, setUpdatingServer] = useState(false)
+
+  const handleSelfUpdate = async () => {
+    setUpdatingServer(true)
+    setAnalyzing(false, 'Pulling latest code from GitHub & rebuilding...')
+    try {
+      const res = await fetch('/api/self-update', { method: 'POST' })
+      const data = await res.json()
+      if (!res.ok || !data.ok) throw new Error(data.output || 'Update failed')
+      setAnalyzing(false, 'Server updated! Reloading in 4 seconds...')
+      setTimeout(() => window.location.reload(), 4500)
+    } catch (err: any) {
+      setUpdatingServer(false)
+      setAnalyzing(false, `Update error: ${err.message}`)
+    }
+  }
 
   const refreshTeamTemplates = async () => {
     try {
@@ -239,6 +255,16 @@ export default function App() {
               <ZoomIn className="w-3.5 h-3.5" />
             </button>
           </div>
+
+          <button
+            onClick={handleSelfUpdate}
+            disabled={updatingServer}
+            title="Pull latest updates from GitHub & restart server"
+            className="flex items-center gap-1 bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs px-2.5 py-1.5 rounded-md disabled:opacity-50"
+          >
+            <RefreshCw className={`w-3.5 h-3.5 text-sky-400 ${updatingServer ? 'animate-spin' : ''}`} />
+            <span className="hidden sm:inline">{updatingServer ? 'Updating...' : 'Update App'}</span>
+          </button>
 
           <button
             onClick={handleSaveToLibrary}

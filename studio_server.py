@@ -112,6 +112,34 @@ def api_git_pull():
     return {"ok": True, "updated": before != after, "commit": after["commit"], "output": (out + "\n" + err).strip()}
 
 
+@app.post("/api/self-update")
+def api_self_update():
+    """1-click server update: git pull, rebuild frontend if needed, and exit so systemd restarts."""
+    code, out, err = run_git(["pull", "--rebase", "--autostash", "origin", "main"])
+    if code != 0:
+        return JSONResponse({"ok": False, "step": "git-pull", "output": (out + "\n" + err).strip()}, status_code=500)
+
+    frontend_dir = ROOT / "frontend"
+    if frontend_dir.exists():
+        build = subprocess.run(
+            ["npm", "run", "build"],
+            cwd=str(frontend_dir),
+            capture_output=True,
+            text=True,
+            timeout=180,
+        )
+        if build.returncode != 0:
+            return JSONResponse({"ok": False, "step": "frontend-build", "output": build.stderr or build.stdout}, status_code=500)
+
+    def _restart_later():
+        time.sleep(0.8)
+        os._exit(0)
+
+    import threading
+    threading.Thread(target=_restart_later, daemon=True).start()
+    return {"ok": True, "restarting": True, "output": out or "Updated and restarting"}
+
+
 @app.post("/api/analyze")
 def api_analyze(req: AnalyzeRequest):
     try:

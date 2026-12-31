@@ -295,10 +295,12 @@ export function LeftSidebar() {
                 <Sparkles className="w-3 h-3 text-amber-400" /> Quick Brand Presets
               </div>
               {[
-                { name: 'Sakha Warm', colors: ['#2c221e', '#b45309', '#d97706', '#f6efe4', '#5c4d42'] },
-                { name: 'Sakha Forest', colors: ['#f4efe6', '#e07a5f', '#81b29a', '#1b2620', '#f2cc8f'] },
-                { name: 'Editorial Noir', colors: ['#ffffff', '#ef4444', '#f59e0b', '#0f172a', '#94a3b8'] },
-                { name: 'Clean SaaS', colors: ['#0f172a', '#4f46e5', '#06b6d4', '#f8fafc', '#475569'] },
+                { name: 'Sakha Warm Botanical', colors: ['#1f1916', '#a61c1c', '#d97706', '#faf7f2', '#5c4d42'] },
+                { name: 'Editorial Magazine', colors: ['#faf7f2', '#e09f5a', '#a61c1c', '#141312', '#a8a29e'] },
+                { name: 'Indie Zine Polaroid', colors: ['#241d17', '#9e472a', '#d97706', '#f1e8da', '#5c4d42'] },
+                { name: 'Swiss Clean Minimal', colors: ['#141413', '#1d4ed8', '#0284c7', '#fafaf8', '#57534e'] },
+                { name: 'Sage Community', colors: ['#1b261d', '#2f5d3a', '#81b29a', '#eef3ea', '#3d5a45'] },
+                { name: 'Noir Gallery', colors: ['#f5f5f4', '#d4af37', '#a61c1c', '#171717', '#a3a3a3'] },
               ].map((p) => (
                 <button
                   key={p.name}
