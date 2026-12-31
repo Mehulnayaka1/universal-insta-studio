@@ -72,6 +72,13 @@
           <button id="btnNewPostModal" type="button" class="px-2.5 py-1 rounded-lg bg-stone-900 hover:bg-stone-800 text-white text-[11px] font-semibold transition">+ New Post / Templates</button>
           <button id="btnRenamePost" type="button" class="px-2 py-1 rounded-lg border border-stone-300 bg-white hover:bg-stone-100 text-stone-700 text-[11px]" title="Rename current post">Rename</button>
           <button id="btnDeletePost" type="button" class="px-2 py-1 rounded-lg border border-stone-300 bg-white hover:bg-red-50 hover:text-red-700 text-stone-600 text-[11px]" title="Delete current post">Delete</button>
+          <span class="text-[11px] font-semibold text-stone-500 uppercase tracking-wide ml-2">Ratio:</span>
+          <select id="ratioSelect" class="rounded-lg border border-stone-300 bg-white px-2 py-1 text-[11px] font-medium text-stone-800 focus:outline-none focus:ring-2 focus:ring-[#a61c1c]/30">
+            <option value="4:5">4:5 Portrait (1080×1350)</option>
+            <option value="1:1">1:1 Square (1080×1080)</option>
+            <option value="9:16">9:16 Story (1080×1920)</option>
+            <option value="16:9">16:9 Wide (1920×1080)</option>
+          </select>
         </div>
         <div class="flex flex-wrap items-center gap-1.5">
           <button id="btnSaveTemplate" type="button" class="px-2.5 py-1 rounded-lg border border-stone-300 bg-white hover:bg-stone-100 text-stone-700 text-[11px] font-medium">Save as Template</button>
@@ -500,6 +507,17 @@
               </div>
               <div id="dnaPaletteSwatches" class="flex items-center gap-1.5"></div>
             </div>
+
+            <!-- Ref Image Aspect Ratio Question Banner -->
+            <div id="refRatioPrompt" class="hidden rounded-lg border border-[#a61c1c]/30 bg-[#faf6ee] p-2.5 space-y-2">
+              <div class="text-[11px] text-stone-800 leading-snug">
+                Ref image is <strong id="refRatioDetected">1:1</strong>. Change canvas to ref ratio or keep post ratio?
+              </div>
+              <div class="grid grid-cols-2 gap-1.5">
+                <button id="btnKeepPostRatio" type="button" class="py-1 px-2 rounded-md border border-stone-300 bg-white text-stone-800 text-[11px] font-medium hover:bg-stone-50">Keep Post Ratio</button>
+                <button id="btnUseRefRatio" type="button" class="py-1 px-2 rounded-md bg-[#a61c1c] text-white text-[11px] font-semibold hover:bg-[#8c1616]">Use Ref Ratio</button>
+              </div>
+            </div>
           </div>
 
           <!-- Conversion Options -->
@@ -511,15 +529,14 @@
                 <button id="scopeCurrent" type="button" class="px-2.5 py-1 rounded-md text-stone-600 hover:text-stone-900">This Slide Only</button>
               </div>
             </div>
-            <div class="flex items-center gap-4 text-xs text-stone-700">
-              <label class="inline-flex items-center gap-1.5 cursor-pointer">
-                <input id="chkMatchColors" type="checkbox" class="rounded border-stone-300 text-[#a61c1c]" checked />
-                Match Colors &amp; Font
-              </label>
-              <label class="inline-flex items-center gap-1.5 cursor-pointer">
-                <input id="chkMatchLayout" type="checkbox" class="rounded border-stone-300 text-[#a61c1c]" checked />
-                Match Layout
-              </label>
+            <div>
+              <span class="block text-[11px] font-medium text-stone-700 mb-1">What to Adapt</span>
+              <div class="grid grid-cols-2 gap-1.5 text-[11px]" id="matchModeBtns">
+                <button type="button" data-match="full" class="py-1.5 px-2 rounded-lg border border-[#a61c1c] bg-[#faf6ee] text-[#a61c1c] font-semibold">Full Style + Layout</button>
+                <button type="button" data-match="elements" class="py-1.5 px-2 rounded-lg border border-stone-200 bg-white text-stone-700 hover:bg-stone-50">Elements Only</button>
+                <button type="button" data-match="colors" class="py-1.5 px-2 rounded-lg border border-stone-200 bg-white text-stone-700 hover:bg-stone-50">Colors &amp; Font</button>
+                <button type="button" data-match="layout" class="py-1.5 px-2 rounded-lg border border-stone-200 bg-white text-stone-700 hover:bg-stone-50">Layout Only</button>
+              </div>
             </div>
           </div>
 
@@ -695,6 +712,10 @@ What's your favourite Sakha memory? Drop it in the comments 👇
       isDarkTheme: false,
       refStyle: null,
       refScope: "all",
+      matchMode: "full",
+      canvasWidth: 1080,
+      canvasHeight: 1350,
+      ratioKey: "4:5",
       viewMode: "single"
     };
 
@@ -938,10 +959,15 @@ What's your favourite Sakha memory? Drop it in the comments 👇
     }
 
     async function renderSlideToCanvas(canvas, slide) {
+      const W = state.canvasWidth || 1080;
+      const H = state.canvasHeight || 1350;
+      if (canvas.width !== W) canvas.width = W;
+      if (canvas.height !== H) canvas.height = H;
       const ctx = canvas.getContext("2d");
-      const W = 1080;
-      const H = 1350;
       ctx.clearRect(0, 0, W, H);
+      // Scale virtual 1080x1350 coordinate space cleanly for any aspect ratio
+      const sx = W / 1080;
+      const sy = H / 1350;
       const slideBg = slide.bgColorOverride || state.paperColor;
       const slideAccent = slide.accentColorOverride || state.accentColor;
       const slideText = slide.textColorOverride || state.textColor;
@@ -956,7 +982,7 @@ What's your favourite Sakha memory? Drop it in the comments 👇
 
       if (slide.layout === "wave-cover") {
         // Top full-bleed photo
-        const photoH = 740;
+        const photoH = Math.round(740 * sy);
         drawCoverImage(ctx, photoImg, 0, 0, W, photoH, slide.zoom, slide.posX, slide.posY, slide.photoRotate || 0, slide.photoRadius || 0);
 
         // Organic scalloped cream wave rising over bottom of photo (signature Sakha cover look)
@@ -980,7 +1006,7 @@ What's your favourite Sakha memory? Drop it in the comments 👇
           ctx.fillStyle = slideAccent;
           ctx.textAlign = "center";
           ctx.textBaseline = "middle";
-          ctx.fillText(slide.tag.trim(), W / 2 + (slide.textOffsetX || 0), 875 + (slide.textOffsetY || 0));
+          ctx.fillText(slide.tag.trim(), W / 2 + (slide.textOffsetX || 0), Math.round(875 * sy) + (slide.textOffsetY || 0));
           ctx.restore();
         }
 
@@ -991,18 +1017,18 @@ What's your favourite Sakha memory? Drop it in the comments 👇
           ctx.fillStyle = slideText;
           ctx.textAlign = "center";
           ctx.textBaseline = "middle";
-          ctx.fillText(slide.body.trim(), W / 2 + (slide.textOffsetX || 0), 978 + (slide.textOffsetY || 0));
+          ctx.fillText(slide.body.trim(), W / 2 + (slide.textOffsetX || 0), Math.round(978 * sy) + (slide.textOffsetY || 0));
           ctx.restore();
         }
 
         // Hand-drawn terracotta divider
-        drawHandDrawnLine(ctx, 240, 1038, 840, "#b57c63");
+        drawHandDrawnLine(ctx, Math.round(240 * sx), Math.round(1038 * sy), Math.round(840 * sx), "#b57c63");
 
         // Authentic Sakha tree logo
         if (logoImg) {
           const logoW = 148;
           const logoH = Math.round(logoW * (logoImg.height / logoImg.width));
-          drawMultiplyImage(ctx, logoImg, (W - logoW) / 2, 1074, logoW, logoH, 1.0);
+          drawMultiplyImage(ctx, logoImg, (W - logoW) / 2, Math.round(1074 * sy), logoW, logoH, 1.0);
         }
 
         // Handle
@@ -1012,18 +1038,18 @@ What's your favourite Sakha memory? Drop it in the comments 👇
           ctx.fillStyle = state.textColor;
           ctx.textAlign = "center";
           ctx.textBaseline = "middle";
-          ctx.fillText(slide.footer.trim(), W / 2, 1265);
+          ctx.fillText(slide.footer.trim(), W / 2, Math.round(1265 * sy));
           ctx.restore();
         }
       } else if (slide.layout === "poppy-left-photo-bottom") {
         // Botanical poppy curving down left edge
         if (slide.showPoppy && poppyImg) {
-          drawSlideElement(ctx, poppyImg, -75, 40, 490, 650, slide);
+          drawSlideElement(ctx, poppyImg, Math.round(-75 * sx), Math.round(40 * sy), Math.round(490 * Math.min(sx, sy)), Math.round(650 * Math.min(sx, sy)), slide);
         }
         // Quote on upper right
-        drawTagAndQuote(ctx, slide, 385, 145, 625, "left");
+        drawTagAndQuote(ctx, slide, Math.round(385 * sx), Math.round(145 * sy), Math.round(625 * sx), "left");
         // Candid photo on lower portion
-        drawPhotoCard(ctx, photoImg, 120, 685, 880, 565, slide.zoom, slide.posX, slide.posY, slide.photoRotate || 0, slide.photoRadius || 0);
+        drawPhotoCard(ctx, photoImg, Math.round(120 * sx), Math.round(685 * sy), Math.round(880 * sx), Math.round(565 * sy), slide.zoom, slide.posX, slide.posY, slide.photoRotate || 0, slide.photoRadius || 0);
 
         // Subtle IG handle watermark bottom-right
         if (slide.footer && slide.footer.trim()) {
@@ -1031,47 +1057,47 @@ What's your favourite Sakha memory? Drop it in the comments 👇
           ctx.font = "500 22px 'Inter', sans-serif";
           ctx.fillStyle = "#6e655b";
           ctx.textAlign = "right";
-          ctx.fillText(slide.footer.trim(), 1000, 1295);
+          ctx.fillText(slide.footer.trim(), W - 80, H - 55);
           ctx.restore();
         }
       } else if (slide.layout === "photo-top-poppy-right") {
         // Top wide candid photo (inspired by 1000098992.webp)
-        drawPhotoCard(ctx, photoImg, 70, 72, 860, 565, slide.zoom, slide.posX, slide.posY, slide.photoRotate || 0, slide.photoRadius || 0);
+        drawPhotoCard(ctx, photoImg, Math.round(70 * sx), Math.round(72 * sy), Math.round(860 * sx), Math.round(565 * sy), slide.zoom, slide.posX, slide.posY, slide.photoRotate || 0, slide.photoRadius || 0);
 
         // Paired watercolor poppies with washi tape on lower right
         if (slide.showPoppy && poppyImg) {
-          drawSlideElement(ctx, poppyImg, 615, 650, 470, 625, slide);
+          drawSlideElement(ctx, poppyImg, Math.round(615 * sx), Math.round(650 * sy), Math.round(470 * Math.min(sx, sy)), Math.round(625 * Math.min(sx, sy)), slide);
         }
 
         // Editorial quote on lower left
-        drawTagAndQuote(ctx, slide, 82, 710, 545, "left");
+        drawTagAndQuote(ctx, slide, Math.round(82 * sx), Math.round(710 * sy), Math.round(545 * sx), "left");
 
         if (slide.footer && slide.footer.trim()) {
           ctx.save();
           ctx.font = "500 22px 'Inter', sans-serif";
           ctx.fillStyle = "#6e655b";
           ctx.textAlign = "left";
-          ctx.fillText(slide.footer.trim(), 82, 1295);
+          ctx.fillText(slide.footer.trim(), Math.round(82 * sx), H - 55);
           ctx.restore();
         }
       } else if (slide.layout === "poppy-right-photo-bottom") {
         // Quote on upper left (inspired by 1000098994.webp)
-        drawTagAndQuote(ctx, slide, 84, 138, 600, "left");
+        drawTagAndQuote(ctx, slide, Math.round(84 * sx), Math.round(138 * sy), Math.round(600 * sx), "left");
 
         // Botanical poppy on upper right
         if (slide.showPoppy && poppyImg) {
-          drawSlideElement(ctx, poppyImg, 645, 75, 455, 605, slide);
+          drawSlideElement(ctx, poppyImg, Math.round(645 * sx), Math.round(75 * sy), Math.round(455 * Math.min(sx, sy)), Math.round(605 * Math.min(sx, sy)), slide);
         }
 
         // Candid photo on lower portion
-        drawPhotoCard(ctx, photoImg, 84, 685, 860, 565, slide.zoom, slide.posX, slide.posY, slide.photoRotate || 0, slide.photoRadius || 0);
+        drawPhotoCard(ctx, photoImg, Math.round(84 * sx), Math.round(685 * sy), Math.round(860 * sx), Math.round(565 * sy), slide.zoom, slide.posX, slide.posY, slide.photoRotate || 0, slide.photoRadius || 0);
 
         if (slide.footer && slide.footer.trim()) {
           ctx.save();
           ctx.font = "500 22px 'Inter', sans-serif";
           ctx.fillStyle = "#6e655b";
           ctx.textAlign = "left";
-          ctx.fillText(slide.footer.trim(), 84, 1295);
+          ctx.fillText(slide.footer.trim(), Math.round(84 * sx), H - 55);
           ctx.restore();
         }
       } else if (slide.layout === "editorial-overlay") {
@@ -1130,7 +1156,7 @@ What's your favourite Sakha memory? Drop it in the comments 👇
         const cardX = framePad;
         const cardY = 82;
         const cardW = W - framePad * 2;
-        const cardH = 740;
+        const cardH = Math.round(740 * sy);
 
         ctx.save();
         ctx.shadowColor = "rgba(20, 16, 12, 0.16)";
@@ -1147,14 +1173,14 @@ What's your favourite Sakha memory? Drop it in the comments 👇
           drawSlideElement(ctx, poppyImg, W - 265, 810, 290, 385, slide);
         }
 
-        drawTagAndQuote(ctx, slide, framePad + 6, 868, slide.showPoppy && !state.isDarkTheme ? 660 : cardW - 12, "left");
+        drawTagAndQuote(ctx, slide, framePad + 6, Math.round(868 * sy), slide.showPoppy && !state.isDarkTheme ? Math.round(660 * sx) : cardW - 12, "left");
 
         if (slide.footer && slide.footer.trim()) {
           ctx.save();
           ctx.font = "500 22px 'Inter', sans-serif";
           ctx.fillStyle = state.mutedColor;
           ctx.textAlign = "left";
-          ctx.fillText(slide.footer.trim(), framePad + 6, 1295);
+          ctx.fillText(slide.footer.trim(), framePad + 6, H - 55);
           ctx.restore();
         }
       } else if (slide.layout === "closing-card") {
@@ -1392,8 +1418,8 @@ What's your favourite Sakha memory? Drop it in the comments 👇
 
     async function downloadSlide(idx) {
       const off = document.createElement("canvas");
-      off.width = 1080;
-      off.height = 1350;
+      off.width = state.canvasWidth || 1080;
+      off.height = state.canvasHeight || 1350;
       await renderSlideToCanvas(off, state.slides[idx]);
       const link = document.createElement("a");
       const slug = state.slides[idx].label.toLowerCase().replace(/\s+/g, "-");
@@ -1597,7 +1623,20 @@ What's your favourite Sakha memory? Drop it in the comments 👇
         textAlign = "left";
       }
 
-      return { paperHex, accentHex, textHex, mutedHex, isDark, layout, layoutLabel, mood, font, fontLabel, showPoppy, textAlign, palette };
+      const nw = img.naturalWidth || img.width || 1080;
+      const nh = img.naturalHeight || img.height || 1350;
+      const ratio = nw / nh;
+      let refRatioLabel = "Custom", targetW = 1080, targetH = 1350;
+      if (Math.abs(ratio - 1) < 0.08) { refRatioLabel = "1:1 Square"; targetW = 1080; targetH = 1080; }
+      else if (Math.abs(ratio - 0.8) < 0.08) { refRatioLabel = "4:5 Portrait"; targetW = 1080; targetH = 1350; }
+      else if (ratio < 0.65) { refRatioLabel = "9:16 Story"; targetW = 1080; targetH = 1920; }
+      else if (ratio > 1.35) { refRatioLabel = "16:9 Wide"; targetW = 1920; targetH = 1080; }
+      else {
+        refRatioLabel = `${nw}×${nh}`;
+        if (ratio >= 1) { targetH = 1080; targetW = Math.round(1080 * ratio); }
+        else { targetW = 1080; targetH = Math.round(1080 / ratio); }
+      }
+      return { paperHex, accentHex, textHex, mutedHex, isDark, layout, layoutLabel, mood, font, fontLabel, showPoppy, textAlign, palette, refRatioLabel, targetW, targetH };
     }
 
     function renderRefDnaUI(style) {
@@ -1613,6 +1652,12 @@ What's your favourite Sakha memory? Drop it in the comments 👇
       document.getElementById("dnaFontName").textContent = style.fontLabel;
       document.getElementById("btnApplyRefStyle").disabled = false;
 
+      const ratioPrompt = document.getElementById("refRatioPrompt");
+      if (ratioPrompt && style.targetW && style.targetH) {
+        const diffRatio = Math.abs((style.targetW / style.targetH) - (state.canvasWidth / state.canvasHeight)) > 0.05;
+        ratioPrompt.classList.toggle("hidden", !diffRatio);
+        document.getElementById("refRatioDetected").textContent = `${style.refRatioLabel} (${style.targetW}×${style.targetH})`;
+      }
       const palRow = document.getElementById("dnaPaletteRow");
       const palWrap = document.getElementById("dnaPaletteSwatches");
       if (style.palette && style.palette.length) {
@@ -1644,11 +1689,31 @@ What's your favourite Sakha memory? Drop it in the comments 👇
       }
     }
 
+    function setCanvasRatio(w, h, key = "custom") {
+      state.canvasWidth = w;
+      state.canvasHeight = h;
+      state.ratioKey = key;
+      const sel = document.getElementById("ratioSelect");
+      if (sel) {
+        let opt = sel.querySelector(`option[value="${key}"]`);
+        if (!opt && key === "custom") {
+          opt = document.createElement("option");
+          opt.value = "custom";
+          sel.appendChild(opt);
+        }
+        if (key === "custom" && opt) opt.textContent = `Ref Ratio (${w}×${h})`;
+        sel.value = key;
+      }
+      state.viewMode === "grid" ? renderGrid() : renderCurrent();
+    }
+
     function applyExtractedStyle() {
       const style = state.refStyle;
       if (!style) return;
-      const matchColors = document.getElementById("chkMatchColors").checked;
-      const matchLayout = document.getElementById("chkMatchLayout").checked;
+      const mode = state.matchMode || "full";
+      const matchColors = mode === "full" || mode === "colors";
+      const matchLayout = mode === "full" || mode === "layout";
+      const matchElements = mode === "elements";
 
       if (matchColors) {
         state.paperColor = style.paperHex;
@@ -1656,6 +1721,8 @@ What's your favourite Sakha memory? Drop it in the comments 👇
         state.textColor = style.textHex;
         state.mutedColor = style.mutedHex;
         state.isDarkTheme = style.isDark;
+      } else if (matchElements) {
+        state.accentColor = style.accentHex;
       }
 
       const targetIndices = state.refScope === "all"
@@ -1670,6 +1737,10 @@ What's your favourite Sakha memory? Drop it in the comments 👇
           delete s.bgColorOverride;
           s.font = style.font;
           s.showPoppy = idx === 0 && style.layout === "wave-cover" ? false : style.showPoppy;
+        } else if (matchElements) {
+          s.accentColorOverride = style.accentHex;
+          s.showPoppy = style.showPoppy;
+          s.poppyKey = idx % 2 === 0 ? "poppy2" : "poppy1";
         }
         if (matchLayout) {
           s.textAlign = style.textAlign || "auto";
@@ -1691,7 +1762,8 @@ What's your favourite Sakha memory? Drop it in the comments 👇
 
       syncInspector();
       state.viewMode === "grid" ? renderGrid() : renderCurrent();
-      showToast(`Post adapted to "${style.mood}" style!`);
+      const modeLabel = matchElements ? "elements only" : mode === "layout" ? "layout only" : mode === "colors" ? "colors & font" : style.mood;
+      showToast(`Post adapted (${modeLabel})!`);
     }
 
     function handleReferenceImageFile(file) {
@@ -1767,6 +1839,42 @@ What's your favourite Sakha memory? Drop it in the comments 👇
     });
 
     document.getElementById("btnApplyRefStyle").addEventListener("click", applyExtractedStyle);
+
+    document.getElementById("ratioSelect").addEventListener("change", (e) => {
+      const val = e.target.value;
+      if (val === "4:5") setCanvasRatio(1080, 1350, "4:5");
+      else if (val === "1:1") setCanvasRatio(1080, 1080, "1:1");
+      else if (val === "9:16") setCanvasRatio(1080, 1920, "9:16");
+      else if (val === "16:9") setCanvasRatio(1920, 1080, "16:9");
+      showToast(`Canvas ratio set to ${val}`);
+    });
+
+    document.getElementById("btnKeepPostRatio").addEventListener("click", () => {
+      document.getElementById("refRatioPrompt").classList.add("hidden");
+      showToast(`Keeping post ratio (${state.ratioKey})`);
+    });
+
+    document.getElementById("btnUseRefRatio").addEventListener("click", () => {
+      const st = state.refStyle;
+      if (!st || !st.targetW || !st.targetH) return;
+      const key = st.refRatioLabel.startsWith("1:1") ? "1:1" : st.refRatioLabel.startsWith("4:5") ? "4:5" : st.refRatioLabel.startsWith("9:16") ? "9:16" : st.refRatioLabel.startsWith("16:9") ? "16:9" : "custom";
+      setCanvasRatio(st.targetW, st.targetH, key);
+      document.getElementById("refRatioPrompt").classList.add("hidden");
+      showToast(`Canvas resized to ${st.refRatioLabel}`);
+    });
+
+    document.querySelectorAll("#matchModeBtns button").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        state.matchMode = btn.dataset.match;
+        document.querySelectorAll("#matchModeBtns button").forEach((b) => {
+          const active = b === btn;
+          b.className = active
+            ? "py-1.5 px-2 rounded-lg border border-[#a61c1c] bg-[#faf6ee] text-[#a61c1c] font-semibold"
+            : "py-1.5 px-2 rounded-lg border border-stone-200 bg-white text-stone-700 hover:bg-stone-50";
+        });
+        if (state.refStyle) applyExtractedStyle();
+      });
+    });
 
     document.getElementById("btnRevertSakha").addEventListener("click", () => {
       state.slides = JSON.parse(JSON.stringify(INITIAL_SLIDES));
