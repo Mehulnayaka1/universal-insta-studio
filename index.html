@@ -51,6 +51,7 @@
           <button id="btnViewSingle" type="button" class="px-2.5 py-1 text-xs font-medium rounded-md bg-white text-stone-900 shadow-sm transition">IG Preview</button>
           <button id="btnViewGrid" type="button" class="px-2.5 py-1 text-xs font-medium rounded-md text-stone-600 hover:text-stone-900 transition"><span id="btnViewGridLabel">All 6 Slides</span></button>
         </div>
+        <a href="creator.html" class="px-2.5 py-1.5 text-xs font-semibold rounded-lg border border-stone-300 bg-stone-900 hover:bg-stone-800 text-white transition flex items-center gap-1">🧩 Post Template Creator</a>
         <button id="btnOpenStyleMatch" type="button" class="px-2.5 py-1.5 text-xs font-medium rounded-lg border border-[#a61c1c]/30 bg-[#faf6ee] hover:bg-[#f3eadb] text-[#a61c1c] transition flex items-center gap-1">
           <span>✨ Match Ref</span>
         </button>
@@ -529,6 +530,13 @@
               <div id="dnaPaletteSwatches" class="flex items-center gap-1.5"></div>
             </div>
 
+            <div class="flex items-center justify-between gap-2 bg-white rounded-lg border border-stone-200 px-2.5 py-1.5 text-[11px]">
+              <span class="text-stone-600 font-medium">Frame Count:</span>
+              <div class="flex items-center gap-1.5">
+                <input id="inputIndexTargetFrames" type="number" min="1" max="10" placeholder="Auto" class="w-14 rounded border border-stone-300 px-1.5 py-0.5 text-center text-xs" />
+                <button id="btnIndexRecheck" type="button" class="px-2 py-0.5 rounded bg-stone-900 text-white text-[11px] font-semibold hover:bg-stone-800">Re-Check</button>
+              </div>
+            </div>
             <button id="btnCreateTemplateFromRef" type="button" class="w-full py-1.5 px-2.5 rounded-lg border border-stone-300 bg-white hover:bg-stone-100 text-stone-800 text-[11px] font-semibold transition flex items-center justify-center gap-1.5">
               <span>💾 Create Reusable Template from This Ref</span>
             </button>
@@ -3870,6 +3878,53 @@ What's your favourite Sakha memory? Drop it in the comments 👇
     document.getElementById("ctxResetFrame").addEventListener("click", () => adjustCtxFrame(0, true));
 
     // Create Reusable Template from Reference Image!
+    document.getElementById("btnIndexRecheck").addEventListener("click", () => {
+      const st = state.refStyle;
+      if (!st || !st.blueprint || !Array.isArray(st.blueprint.photoBoxes)) {
+        showToast("Upload a reference image first");
+        return;
+      }
+      const n = Number(document.getElementById("inputIndexTargetFrames").value);
+      if (!n || n < 1) { showToast("Enter target frame count (1-10)"); return; }
+      let boxes = JSON.parse(JSON.stringify(st.blueprint.photoBoxes));
+      // Merge closest/smallest until length === n
+      while (boxes.length > n && boxes.length > 1) {
+        const minIdx = boxes.reduce((best, b, i) => (b.w * b.h < boxes[best].w * boxes[best].h ? i : best), 0);
+        if (boxes[minIdx].w * boxes[minIdx].h < 0.04) {
+          boxes.splice(minIdx, 1);
+        } else {
+          let bi = 0, bj = 1, bdist = 1e9;
+          for (let i = 0; i < boxes.length; i++) for (let j = i + 1; j < boxes.length; j++) {
+            const d = Math.hypot((boxes[i].x + boxes[i].w/2) - (boxes[j].x + boxes[j].w/2), (boxes[i].y + boxes[i].h/2) - (boxes[j].y + boxes[j].h/2));
+            if (d < bdist) { bdist = d; bi = i; bj = j; }
+          }
+          const a = boxes[bi], b = boxes[bj];
+          const nx = Math.min(a.x, b.x), ny = Math.min(a.y, b.y);
+          const merged = { x: nx, y: ny, w: Math.max(a.x+a.w, b.x+b.w) - nx, h: Math.max(a.y+a.h, b.y+b.h) - ny, hasBorder: a.hasBorder || b.hasBorder, tilt: 0 };
+          boxes.splice(bj, 1); boxes.splice(bi, 1); boxes.push(merged);
+        }
+      }
+      // Split largest if fewer than n
+      while (boxes.length < n && boxes.length > 0) {
+        const maxIdx = boxes.reduce((best, b, i) => (b.w * b.h > boxes[best].w * boxes[best].h ? i : best), 0);
+        const b = boxes.splice(maxIdx, 1)[0];
+        if (b.w >= b.h) {
+          boxes.push({ ...b, w: b.w / 2 - 0.01 });
+          boxes.push({ ...b, x: b.x + b.w / 2 + 0.01, w: b.w / 2 - 0.01 });
+        } else {
+          boxes.push({ ...b, h: b.h / 2 - 0.01 });
+          boxes.push({ ...b, y: b.y + b.h / 2 + 0.01, h: b.h / 2 - 0.01 });
+        }
+      }
+      boxes.sort((a, b) => a.y - b.y || a.x - b.x);
+      st.blueprint.photoBoxes = boxes;
+      st.layoutLabel = `Scanned ${boxes.length}-Frame Blueprint`;
+      st.mood = `${boxes.length}-Frame Custom Layout`;
+      renderRefDnaUI(st);
+      applyExtractedStyle();
+      showToast(`Re-checked layout to exact ${boxes.length} frames!`);
+    });
+
     document.getElementById("btnCreateTemplateFromRef").addEventListener("click", () => {
       const st = state.refStyle;
       if (!st) { showToast("Upload a reference image first"); return; }

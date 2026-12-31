@@ -1,0 +1,870 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Post Template Creator — Fabric.js + Open-Source Vision</title>
+  <script src="https://cdn.tailwindcss.com/3.4.17"></script>
+  <script src="https://cdn.jsdelivr.net/npm/fabric@5.3.0/dist/fabric.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/ag-psd@18.1.0/dist/bundle.js"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Caveat:wght@500;700&family=Cormorant+Garamond:ital,wght@0,500;0,600;0,700;1,500&family=DM+Serif+Display&family=Inter:wght@400;500;600;700&family=Lora:ital,wght@0,400;0,500;0,600;1,400&family=Noto+Serif+Devanagari:wght@600;700&family=Playfair+Display:ital,wght@0,500;0,600;0,700;1,500&family=Space+Grotesk:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <style>
+    body { font-family: 'Inter', system-ui, sans-serif; background: #141312; color: #f3efe8; }
+    .checker-bg {
+      background-image: linear-gradient(45deg, #24211e 25%, transparent 25%),
+        linear-gradient(-45deg, #24211e 25%, transparent 25%),
+        linear-gradient(45deg, transparent 75%, #24211e 75%),
+        linear-gradient(-45deg, transparent 75%, #24211e 75%);
+      background-size: 20px 20px;
+      background-position: 0 0, 0 10px, 10px -10px, -10px 0px;
+      background-color: #1b1917;
+    }
+    .scrollbar-thin::-webkit-scrollbar { width: 6px; height: 6px; }
+    .scrollbar-thin::-webkit-scrollbar-thumb { background: #3b3732; border-radius: 999px; }
+  </style>
+</head>
+<body class="h-screen flex flex-col overflow-hidden">
+  <!-- Header -->
+  <header class="bg-[#1e1c1a] border-b border-[#322e2a] px-3 py-2 flex flex-wrap items-center justify-between gap-2 shrink-0">
+    <div class="flex items-center gap-2.5">
+      <a href="index.html" class="px-2.5 py-1 rounded-lg bg-[#2a2724] hover:bg-[#36322e] border border-[#3e3934] text-xs font-medium text-stone-200">← Carousel Studio</a>
+      <div>
+        <h1 class="text-sm font-bold text-stone-100 leading-tight">Post Template Creator</h1>
+        <p class="text-[10px] text-stone-400" id="engineBadge">Fabric.js Layer Editor · Free Open-Source Vision (No Paid API)</p>
+      </div>
+    </div>
+
+    <div class="flex flex-wrap items-center gap-1.5 text-xs">
+      <label class="px-2.5 py-1.5 rounded-lg bg-[#a61c1c] hover:bg-[#8c1616] text-white font-semibold cursor-pointer">
+        Upload Ref Image
+        <input id="inputRefUpload" type="file" accept="image/*" class="hidden" />
+      </label>
+
+      <div class="flex items-center gap-1 bg-[#262320] border border-[#38332e] rounded-lg px-2 py-1">
+        <span class="text-[11px] text-stone-400">Frames:</span>
+        <input id="inputTargetFrames" type="number" min="0" max="12" placeholder="Auto" title="Leave empty for Auto, or enter exact frame count (e.g. 5) and click Re-Check" class="w-12 bg-[#171513] border border-[#3e3934] rounded px-1.5 py-0.5 text-xs text-center text-white" />
+        <button id="btnRecheckFrames" type="button" class="px-2 py-0.5 rounded bg-stone-100 hover:bg-white text-stone-900 text-[11px] font-semibold">Re-Check</button>
+      </div>
+
+      <select id="selectSizePreset" class="bg-[#262320] border border-[#38332e] rounded-lg px-2 py-1 text-[11px] text-stone-200">
+        <option value="1080x1350">1080×1350 (4:5)</option>
+        <option value="1080x1080">1080×1080 (1:1)</option>
+        <option value="1080x1920">1080×1920 (9:16)</option>
+        <option value="1920x1080">1920×1080 (16:9)</option>
+      </select>
+
+      <button id="btnUndo" type="button" class="px-2 py-1 rounded-lg bg-[#2a2724] hover:bg-[#36322e] border border-[#3e3934]" title="Undo (Ctrl+Z)">↶</button>
+      <button id="btnRedo" type="button" class="px-2 py-1 rounded-lg bg-[#2a2724] hover:bg-[#36322e] border border-[#3e3934]" title="Redo (Ctrl+Y)">↷</button>
+
+      <div class="inline-flex rounded-lg overflow-hidden border border-[#3e3934]">
+        <button id="btnExportPng" type="button" class="px-2.5 py-1 bg-[#2a2724] hover:bg-[#36322e] text-[11px]">PNG</button>
+        <button id="btnExportJpg" type="button" class="px-2.5 py-1 bg-[#2a2724] hover:bg-[#36322e] text-[11px] border-l border-[#3e3934]">JPG</button>
+        <button id="btnExportPsd" type="button" class="px-2.5 py-1 bg-[#2a2724] hover:bg-[#36322e] text-[11px] border-l border-[#3e3934]">PSD</button>
+        <button id="btnExportJson" type="button" class="px-2.5 py-1 bg-[#2a2724] hover:bg-[#36322e] text-[11px] border-l border-[#3e3934]">.json</button>
+      </div>
+      <button id="btnSaveLib" type="button" class="px-2.5 py-1 rounded-lg bg-emerald-700 hover:bg-emerald-600 text-white text-[11px] font-semibold">Save to Library</button>
+    </div>
+  </header>
+
+  <!-- 3-Column Studio -->
+  <div class="flex-1 grid grid-cols-1 lg:grid-cols-12 min-h-0">
+    <!-- Left: Layers + Fix Detection + Quality Overlay -->
+    <aside class="lg:col-span-3 bg-[#1e1c1a] border-r border-[#322e2a] p-3 flex flex-col gap-3 overflow-y-auto scrollbar-thin">
+      <div class="rounded-xl bg-[#262320] border border-[#35302b] p-2.5 space-y-2">
+        <div class="text-[10px] font-bold uppercase tracking-wider text-stone-400">Fix / Add Elements</div>
+        <div class="grid grid-cols-2 gap-1.5 text-[11px]">
+          <button id="btnDrawBoxMode" type="button" class="py-1.5 px-2 rounded-lg bg-[#322e2a] hover:bg-[#3e3934] font-medium">▭ Draw Frame</button>
+          <button id="btnAddPhotoLayer" type="button" class="py-1.5 px-2 rounded-lg bg-[#322e2a] hover:bg-[#3e3934] font-medium">+ Photo Frame</button>
+          <button id="btnAddTextLayer" type="button" class="py-1.5 px-2 rounded-lg bg-[#322e2a] hover:bg-[#3e3934] font-medium">+ Text Block</button>
+          <button id="btnAddShapeLayer" type="button" class="py-1.5 px-2 rounded-lg bg-[#322e2a] hover:bg-[#3e3934] font-medium">+ Shape / Badge</button>
+          <button id="btnMergeSelected" type="button" class="py-1.5 px-2 rounded-lg bg-[#322e2a] hover:bg-[#3e3934] font-medium">Merge Selected</button>
+          <button id="btnSplitSelected" type="button" class="py-1.5 px-2 rounded-lg bg-[#322e2a] hover:bg-[#3e3934] font-medium">Split Selected</button>
+        </div>
+      </div>
+
+      <!-- Quality Check: Reference Overlay -->
+      <div class="rounded-xl bg-[#262320] border border-[#35302b] p-2.5 space-y-2">
+        <div class="flex items-center justify-between text-[11px]">
+          <span class="font-bold uppercase tracking-wider text-stone-400 text-[10px]">Quality Check Overlay</span>
+          <span id="valOverlayOpacity" class="text-stone-300">0%</span>
+        </div>
+        <input id="rangeOverlayOpacity" type="range" min="0" max="100" value="0" class="w-full accent-[#a61c1c]" />
+        <div class="flex items-center justify-between text-[11px] pt-1">
+          <label class="inline-flex items-center gap-1.5 cursor-pointer text-stone-300">
+            <input id="chkUseCleanBg" type="checkbox" class="rounded accent-[#a61c1c]" checked />
+            Use Inpainted Clean Bg
+          </label>
+          <label class="inline-flex items-center gap-1.5 cursor-pointer text-stone-300">
+            <input id="chkSnapGuides" type="checkbox" class="rounded accent-[#a61c1c]" checked />
+            Snap
+          </label>
+        </div>
+      </div>
+
+      <!-- Layer Stack -->
+      <div class="rounded-xl bg-[#262320] border border-[#35302b] p-2.5 flex-1 flex flex-col min-h-[200px]">
+        <div class="flex items-center justify-between mb-2">
+          <span class="text-[10px] font-bold uppercase tracking-wider text-stone-400">Layers (<span id="layerCount">0</span>)</span>
+          <span class="text-[10px] text-amber-400" id="lowConfHint"></span>
+        </div>
+        <div id="layersList" class="space-y-1.5 overflow-y-auto scrollbar-thin flex-1"></div>
+      </div>
+    </aside>
+
+    <!-- Center: Interactive Fabric.js Canvas -->
+    <main class="lg:col-span-6 checker-bg flex flex-col items-center justify-center p-4 relative overflow-auto">
+      <div class="flex items-center gap-2 mb-2 text-[11px] text-stone-300 bg-[#1e1c1a]/90 border border-[#35302b] px-3 py-1 rounded-full">
+        <span id="canvasDimsLabel">1080 × 1350</span>
+        <span>·</span>
+        <span>Zoom:</span>
+        <input id="rangeCanvasZoom" type="range" min="0.25" max="0.8" step="0.02" value="0.42" class="w-24 accent-[#a61c1c]" />
+        <span id="valCanvasZoom">42%</span>
+        <span>·</span>
+        <span class="text-stone-400">Drag photos onto any frame</span>
+      </div>
+
+      <div id="canvasWrapper" class="relative shadow-2xl border border-[#3b3732] bg-white" style="transform-origin: top center;">
+        <canvas id="fabricCanvas"></canvas>
+        <img id="refOverlayImg" class="hidden absolute inset-0 w-full h-full object-fill pointer-events-none" style="opacity:0;" />
+      </div>
+    </main>
+
+    <!-- Right: Properties + Brand Palette + Saved Templates -->
+    <aside class="lg:col-span-3 bg-[#1e1c1a] border-l border-[#322e2a] p-3 flex flex-col gap-3 overflow-y-auto scrollbar-thin">
+      <div id="inspectorEmpty" class="rounded-xl bg-[#262320] border border-[#35302b] p-4 text-center text-xs text-stone-400">
+        Select any layer on the canvas or in the Layers list to edit its text, font, color, photo, or transform.
+      </div>
+
+      <div id="inspectorProps" class="hidden rounded-xl bg-[#262320] border border-[#35302b] p-3 space-y-3 text-xs">
+        <div class="flex items-center justify-between border-b border-[#35302b] pb-2">
+          <span class="font-bold text-stone-100" id="propLayerTitle">Layer</span>
+          <div class="flex gap-1">
+            <button id="btnLayerUp" type="button" class="px-2 py-0.5 rounded bg-[#322e2a] hover:bg-[#3e3934] text-[11px]" title="Bring Forward">↑</button>
+            <button id="btnLayerDown" type="button" class="px-2 py-0.5 rounded bg-[#322e2a] hover:bg-[#3e3934] text-[11px]" title="Send Backward">↓</button>
+            <button id="btnLayerDelete" type="button" class="px-2 py-0.5 rounded bg-red-900/60 hover:bg-red-800 text-red-200 text-[11px]" title="Delete Layer">✕</button>
+          </div>
+        </div>
+
+        <!-- Text Properties -->
+        <div id="propTextSection" class="hidden space-y-2.5">
+          <label class="block">
+            <span class="text-[11px] text-stone-400">Text Content</span>
+            <textarea id="propTextContent" rows="2" class="mt-1 w-full bg-[#171513] border border-[#3e3934] rounded-lg p-2 text-xs text-white"></textarea>
+          </label>
+          <div class="grid grid-cols-2 gap-2">
+            <label class="block">
+              <span class="text-[11px] text-stone-400">Font</span>
+              <select id="propFontFamily" class="mt-1 w-full bg-[#171513] border border-[#3e3934] rounded-lg p-1.5 text-xs text-white">
+                <option value="Cormorant Garamond">Cormorant Garamond</option>
+                <option value="Lora">Lora</option>
+                <option value="Playfair Display">Playfair Display</option>
+                <option value="DM Serif Display">DM Serif Display</option>
+                <option value="Inter">Inter</option>
+                <option value="Space Grotesk">Space Grotesk</option>
+                <option value="Caveat">Caveat</option>
+                <option value="Noto Serif Devanagari">Noto Serif Devanagari</option>
+              </select>
+            </label>
+            <label class="block">
+              <span class="text-[11px] text-stone-400">Size (px)</span>
+              <input id="propFontSize" type="number" min="10" max="180" class="mt-1 w-full bg-[#171513] border border-[#3e3934] rounded-lg p-1.5 text-xs text-white" />
+            </label>
+          </div>
+          <div class="grid grid-cols-3 gap-2">
+            <label class="block">
+              <span class="text-[11px] text-stone-400">Weight</span>
+              <select id="propFontWeight" class="mt-1 w-full bg-[#171513] border border-[#3e3934] rounded-lg p-1.5 text-xs text-white">
+                <option value="400">Regular</option>
+                <option value="500">Medium</option>
+                <option value="600">SemiBold</option>
+                <option value="700">Bold</option>
+              </select>
+            </label>
+            <label class="block">
+              <span class="text-[11px] text-stone-400">Align</span>
+              <select id="propTextAlign" class="mt-1 w-full bg-[#171513] border border-[#3e3934] rounded-lg p-1.5 text-xs text-white">
+                <option value="left">Left</option>
+                <option value="center">Center</option>
+                <option value="right">Right</option>
+              </select>
+            </label>
+            <label class="block">
+              <span class="text-[11px] text-stone-400">Color</span>
+              <input id="propFillColor" type="color" class="mt-1 w-full h-8 bg-[#171513] border border-[#3e3934] rounded-lg cursor-pointer p-0.5" />
+            </label>
+          </div>
+          <div class="grid grid-cols-2 gap-2">
+            <label class="block">
+              <span class="text-[11px] text-stone-400">Line Height</span>
+              <input id="propLineHeight" type="number" min="0.8" max="2.5" step="0.05" class="mt-1 w-full bg-[#171513] border border-[#3e3934] rounded-lg p-1.5 text-xs text-white" />
+            </label>
+            <label class="block">
+              <span class="text-[11px] text-stone-400">Letter Space</span>
+              <input id="propCharSpacing" type="number" min="-100" max="600" step="10" class="mt-1 w-full bg-[#171513] border border-[#3e3934] rounded-lg p-1.5 text-xs text-white" />
+            </label>
+          </div>
+        </div>
+
+        <!-- Photo / Shape Properties -->
+        <div id="propPhotoSection" class="hidden space-y-2.5">
+          <label class="flex items-center justify-center gap-2 w-full py-2 px-3 rounded-lg bg-[#a61c1c] hover:bg-[#8c1616] text-white font-semibold cursor-pointer">
+            <span>Replace Photo in Frame</span>
+            <input id="propReplacePhotoInput" type="file" accept="image/*" class="hidden" />
+          </label>
+          <div class="grid grid-cols-2 gap-2">
+            <label class="block">
+              <span class="text-[11px] text-stone-400">Frame / Border</span>
+              <input id="propStrokeColor" type="color" class="mt-1 w-full h-8 bg-[#171513] border border-[#3e3934] rounded-lg cursor-pointer p-0.5" />
+            </label>
+            <label class="block">
+              <span class="text-[11px] text-stone-400">Border Width</span>
+              <input id="propStrokeWidth" type="number" min="0" max="40" class="mt-1 w-full bg-[#171513] border border-[#3e3934] rounded-lg p-1.5 text-xs text-white" />
+            </label>
+          </div>
+        </div>
+
+        <!-- Common Transform -->
+        <div class="grid grid-cols-2 gap-2 pt-2 border-t border-[#35302b]">
+          <label class="block">
+            <span class="text-[11px] text-stone-400">Rotate (°)</span>
+            <input id="propAngle" type="number" min="-180" max="180" class="mt-1 w-full bg-[#171513] border border-[#3e3934] rounded-lg p-1.5 text-xs text-white" />
+          </label>
+          <label class="block">
+            <span class="text-[11px] text-stone-400">Opacity (%)</span>
+            <input id="propOpacity" type="number" min="5" max="100" class="mt-1 w-full bg-[#171513] border border-[#3e3934] rounded-lg p-1.5 text-xs text-white" />
+          </label>
+        </div>
+      </div>
+
+      <!-- Brand Color Palette -->
+      <div class="rounded-xl bg-[#262320] border border-[#35302b] p-3 space-y-2">
+        <div class="flex items-center justify-between">
+          <span class="text-[10px] font-bold uppercase tracking-wider text-stone-400">Brand Palette</span>
+          <input id="inputCanvasBgColor" type="color" value="#f7f3ec" title="Canvas Background Color" class="w-6 h-6 rounded border border-[#3e3934] cursor-pointer p-0" />
+        </div>
+        <div id="brandPaletteRow" class="flex flex-wrap gap-1.5"></div>
+      </div>
+
+      <!-- Saved Template Library -->
+      <div class="rounded-xl bg-[#262320] border border-[#35302b] p-3 space-y-2">
+        <div class="text-[10px] font-bold uppercase tracking-wider text-stone-400">Saved Templates</div>
+        <div id="creatorLibraryList" class="space-y-1.5 max-h-40 overflow-y-auto scrollbar-thin text-xs"></div>
+      </div>
+    </aside>
+  </div>
+
+  <div id="toast" class="fixed bottom-4 left-1/2 -translate-x-1/2 z-50 px-4 py-2 rounded-full bg-stone-900 border border-stone-700 text-white text-xs font-medium shadow-xl opacity-0 pointer-events-none transition-opacity duration-200"></div>
+
+  <script>
+    const LS_CREATOR_LIB = "ptc_templates_v1";
+    const LS_CAROUSEL_TPLS = "uis_templates_v1";
+
+    let canvasW = 1080, canvasH = 1350;
+    let currentRefDataUrl = null;
+    let cleanBgDataUrl = null;
+    let currentPalette = ["#f7f3ec", "#a61c1c", "#1d1b18", "#2f5d3a", "#b57c63"];
+    let drawMode = false;
+    let drawStart = null;
+    let tempRect = null;
+    let history = [];
+    let historyIdx = -1;
+    let suppressHistory = false;
+
+    const fCanvas = new fabric.Canvas("fabricCanvas", {
+      width: canvasW,
+      height: canvasH,
+      backgroundColor: "#f7f3ec",
+      preserveObjectStacking: true
+    });
+
+    function showToast(msg) {
+      const el = document.getElementById("toast");
+      el.textContent = msg;
+      el.style.opacity = "1";
+      clearTimeout(window.__toastT);
+      window.__toastT = setTimeout(() => { el.style.opacity = "0"; }, 2400);
+    }
+
+    function applyZoom() {
+      const z = Number(document.getElementById("rangeCanvasZoom").value);
+      document.getElementById("valCanvasZoom").textContent = `${Math.round(z * 100)}%`;
+      const wrap = document.getElementById("canvasWrapper");
+      wrap.style.transform = `scale(${z})`;
+      wrap.style.width = `${canvasW}px`;
+      wrap.style.height = `${canvasH}px`;
+      wrap.style.marginBottom = `${-(canvasH * (1 - z))}px`;
+    }
+    applyZoom();
+    document.getElementById("rangeCanvasZoom").addEventListener("input", applyZoom);
+
+    function setCanvasSize(w, h) {
+      canvasW = w; canvasH = h;
+      fCanvas.setDimensions({ width: w, height: h });
+      document.getElementById("canvasDimsLabel").textContent = `${w} × ${h}`;
+      applyZoom();
+      fCanvas.renderAll();
+    }
+
+    document.getElementById("selectSizePreset").addEventListener("change", (e) => {
+      const [w, h] = e.target.value.split("x").map(Number);
+      setCanvasSize(w, h);
+    });
+
+    // Undo / Redo
+    function pushHistory() {
+      if (suppressHistory) return;
+      const snap = JSON.stringify(fCanvas.toJSON(["layerId", "layerType", "layerName", "confidence", "locked"]));
+      history = history.slice(0, historyIdx + 1);
+      history.push(snap);
+      if (history.length > 35) history.shift();
+      historyIdx = history.length - 1;
+    }
+
+    function loadHistory(idx) {
+      if (idx < 0 || idx >= history.length) return;
+      suppressHistory = true;
+      historyIdx = idx;
+      fCanvas.loadFromJSON(history[idx], () => {
+        fCanvas.renderAll();
+        suppressHistory = false;
+        renderLayersPanel();
+      });
+    }
+
+    document.getElementById("btnUndo").addEventListener("click", () => loadHistory(historyIdx - 1));
+    document.getElementById("btnRedo").addEventListener("click", () => loadHistory(historyIdx + 1));
+    window.addEventListener("keydown", (e) => {
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "z") { e.preventDefault(); loadHistory(historyIdx - 1); }
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "y") { e.preventDefault(); loadHistory(historyIdx + 1); }
+    });
+
+    // Snap Guides
+    fCanvas.on("object:moving", (e) => {
+      if (!document.getElementById("chkSnapGuides").checked) return;
+      const obj = e.target;
+      const cw = obj.getScaledWidth();
+      const ch = obj.getScaledHeight();
+      if (Math.abs((obj.left + cw / 2) - canvasW / 2) < 14) obj.set("left", canvasW / 2 - cw / 2);
+      if (Math.abs((obj.top + ch / 2) - canvasH / 2) < 14) obj.set("top", canvasH / 2 - ch / 2);
+      if (Math.abs(obj.left) < 14) obj.set("left", 0);
+      if (Math.abs(obj.top) < 14) obj.set("top", 0);
+    });
+    ["object:modified", "object:added", "object:removed"].forEach((ev) => {
+      fCanvas.on(ev, () => { pushHistory(); renderLayersPanel(); });
+    });
+
+    // Add Photo Placeholder / Text / Shape
+    function addPhotoPlaceholder(x, y, w, h, name = "Photo Frame", angle = 0, conf = 0.9, borderCol = "#ffffff") {
+      const rect = new fabric.Rect({
+        left: x, top: y, width: w, height: h, angle,
+        fill: "#d6cfc4", stroke: borderCol, strokeWidth: 14, rx: 4, ry: 4,
+        shadow: new fabric.Shadow({ color: "rgba(25,18,12,0.18)", blur: 24, offsetX: 4, offsetY: 10 }),
+        layerId: "photo_" + Date.now() + "_" + Math.random().toString(36).slice(2, 6),
+        layerType: "photo",
+        layerName: name,
+        confidence: conf
+      });
+      fCanvas.add(rect);
+      return rect;
+    }
+
+    function addTextLayer(opts) {
+      const t = new fabric.IText(opts.content || "Editable Text", {
+        left: opts.x ?? 100, top: opts.y ?? 100, width: opts.w ?? 600,
+        fontFamily: opts.fontFamily || "Cormorant Garamond",
+        fontSize: opts.fontSize || 44,
+        fontWeight: opts.fontWeight || "500",
+        textAlign: opts.textAlign || "left",
+        lineHeight: opts.lineHeight || 1.35,
+        charSpacing: opts.letterSpacing || 0,
+        fill: opts.color || "#1d1b18",
+        angle: opts.rotation || 0,
+        layerId: "text_" + Date.now() + "_" + Math.random().toString(36).slice(2, 6),
+        layerType: "text",
+        layerName: opts.name || `Text: ${(opts.content || "").slice(0, 16)}`,
+        confidence: opts.confidence ?? 0.92
+      });
+      fCanvas.add(t);
+      return t;
+    }
+
+    document.getElementById("btnAddPhotoLayer").addEventListener("click", () => {
+      const r = addPhotoPlaceholder(180, 350, 480, 360, `Photo Frame ${fCanvas.getObjects().length + 1}`);
+      fCanvas.setActiveObject(r);
+      fCanvas.renderAll();
+    });
+    document.getElementById("btnAddTextLayer").addEventListener("click", () => {
+      const t = addTextLayer({ content: "Double-click to edit", x: 180, y: 120, fontSize: 48 });
+      fCanvas.setActiveObject(t);
+      fCanvas.renderAll();
+    });
+    document.getElementById("btnAddShapeLayer").addEventListener("click", () => {
+      const r = new fabric.Rect({
+        left: 200, top: 200, width: 220, height: 64, rx: 12, ry: 12,
+        fill: currentPalette[1] || "#a61c1c",
+        layerId: "shape_" + Date.now(), layerType: "shape", layerName: "Badge / Shape", confidence: 1.0
+      });
+      fCanvas.add(r);
+      fCanvas.setActiveObject(r);
+      fCanvas.renderAll();
+    });
+
+    // Draw Box Tool
+    document.getElementById("btnDrawBoxMode").addEventListener("click", () => {
+      drawMode = !drawMode;
+      fCanvas.selection = !drawMode;
+      document.getElementById("btnDrawBoxMode").classList.toggle("bg-[#a61c1c]", drawMode);
+      showToast(drawMode ? "Drag on canvas to draw a new Photo Frame" : "Draw mode off");
+    });
+
+    fCanvas.on("mouse:down", (opt) => {
+      if (!drawMode) return;
+      const p = fCanvas.getPointer(opt.e);
+      drawStart = p;
+      tempRect = new fabric.Rect({ left: p.x, top: p.y, width: 1, height: 1, fill: "rgba(166,28,28,0.2)", stroke: "#a61c1c", strokeWidth: 3 });
+      fCanvas.add(tempRect);
+    });
+    fCanvas.on("mouse:move", (opt) => {
+      if (!drawMode || !drawStart || !tempRect) return;
+      const p = fCanvas.getPointer(opt.e);
+      tempRect.set({
+        left: Math.min(drawStart.x, p.x),
+        top: Math.min(drawStart.y, p.y),
+        width: Math.abs(p.x - drawStart.x),
+        height: Math.abs(p.y - drawStart.y)
+      });
+      fCanvas.renderAll();
+    });
+    fCanvas.on("mouse:up", () => {
+      if (!drawMode || !tempRect) return;
+      const box = { x: tempRect.left, y: tempRect.top, w: Math.max(40, tempRect.width), h: Math.max(40, tempRect.height) };
+      fCanvas.remove(tempRect);
+      tempRect = null; drawStart = null; drawMode = false; fCanvas.selection = true;
+      document.getElementById("btnDrawBoxMode").classList.remove("bg-[#a61c1c]");
+      const created = addPhotoPlaceholder(box.x, box.y, box.w, box.h, `Drawn Frame`);
+      fCanvas.setActiveObject(created);
+      fCanvas.renderAll();
+    });
+
+    // Merge & Split Selected
+    document.getElementById("btnMergeSelected").addEventListener("click", () => {
+      const sel = fCanvas.getActiveObject();
+      if (!sel || sel.type !== "activeSelection") { showToast("Select 2+ layers (Shift+Click) to merge"); return; }
+      const objs = sel.getObjects();
+      const bounds = sel.getBoundingRect();
+      fCanvas.discardActiveObject();
+      objs.forEach((o) => fCanvas.remove(o));
+      const merged = addPhotoPlaceholder(bounds.left, bounds.top, bounds.width, bounds.height, "Merged Frame");
+      fCanvas.setActiveObject(merged);
+      fCanvas.renderAll();
+      showToast("Merged selected layers");
+    });
+
+    document.getElementById("btnSplitSelected").addEventListener("click", () => {
+      const obj = fCanvas.getActiveObject();
+      if (!obj || obj.type === "activeSelection") { showToast("Select 1 frame to split"); return; }
+      const b = obj.getBoundingRect();
+      fCanvas.remove(obj);
+      if (b.width >= b.height) {
+        addPhotoPlaceholder(b.left, b.top, b.width / 2 - 8, b.height, "Split Left");
+        addPhotoPlaceholder(b.left + b.width / 2 + 8, b.top, b.width / 2 - 8, b.height, "Split Right");
+      } else {
+        addPhotoPlaceholder(b.left, b.top, b.width, b.height / 2 - 8, "Split Top");
+        addPhotoPlaceholder(b.left, b.top + b.height / 2 + 8, b.width, b.height / 2 - 8, "Split Bottom");
+      }
+      fCanvas.renderAll();
+      showToast("Split frame into 2");
+    });
+
+    // Drag & drop photo directly into any Fabric photo frame!
+    const canvasEl = document.getElementById("canvasWrapper");
+    canvasEl.addEventListener("dragover", (e) => e.preventDefault());
+    canvasEl.addEventListener("drop", (e) => {
+      e.preventDefault();
+      const file = e.dataTransfer && e.dataTransfer.files && e.dataTransfer.files[0];
+      if (!file || !file.type.startsWith("image/")) return;
+      const p = fCanvas.getPointer(e);
+      const target = fCanvas.getObjects().slice().reverse().find((o) => o.layerType === "photo" && o.containsPoint(new fabric.Point(p.x, p.y))) || fCanvas.getActiveObject();
+      if (!target) { showToast("Drop onto a Photo Frame"); return; }
+      const reader = new FileReader();
+      reader.onload = (ev) => fillFrameWithImage(target, ev.target.result);
+      reader.readAsDataURL(file);
+    });
+
+    function fillFrameWithImage(targetObj, dataUrl) {
+      fabric.Image.fromURL(dataUrl, (img) => {
+        const bw = targetObj.getScaledWidth();
+        const bh = targetObj.getScaledHeight();
+        const scale = Math.max(bw / img.width, bh / img.height);
+        img.set({
+          left: targetObj.left,
+          top: targetObj.top,
+          angle: targetObj.angle || 0,
+          scaleX: scale,
+          scaleY: scale,
+          clipPath: new fabric.Rect({
+            left: targetObj.left, top: targetObj.top,
+            width: bw, height: bh, angle: targetObj.angle || 0,
+            absolutePositioned: true
+          }),
+          layerId: targetObj.layerId,
+          layerType: "photo",
+          layerName: targetObj.layerName || "Photo",
+          confidence: targetObj.confidence ?? 1.0
+        });
+        fCanvas.remove(targetObj);
+        fCanvas.add(img);
+        fCanvas.setActiveObject(img);
+        fCanvas.renderAll();
+        showToast("Photo fitted into frame");
+      });
+    }
+
+    // Layers Panel & Inspector Sync
+    function renderLayersPanel() {
+      const list = document.getElementById("layersList");
+      const objs = fCanvas.getObjects();
+      document.getElementById("layerCount").textContent = objs.length;
+      const lowCount = objs.filter((o) => (o.confidence ?? 1) < 0.72).length;
+      document.getElementById("lowConfHint").textContent = lowCount ? `⚠ ${lowCount} low-conf` : "";
+      list.innerHTML = "";
+      const active = fCanvas.getActiveObject();
+
+      objs.slice().reverse().forEach((obj) => {
+        const row = document.createElement("div");
+        const isSel = active === obj;
+        const low = (obj.confidence ?? 1) < 0.72;
+        row.className = `flex items-center justify-between gap-1.5 px-2 py-1.5 rounded-lg text-[11px] cursor-pointer ${isSel ? "bg-[#a61c1c] text-white" : "bg-[#1b1917] hover:bg-[#2f2b27] text-stone-200"}`;
+        row.innerHTML = `
+          <span class="truncate flex-1">${obj.layerType === "text" ? "𝐓 " : obj.layerType === "photo" ? "🖼 " : "◼ "}${obj.layerName || obj.type}${low ? " ⚠" : ""}</span>
+          <button type="button" class="opacity-75 hover:opacity-100 px-1" data-act="vis">${obj.visible === false ? "🙈" : "👁"}</button>
+          <button type="button" class="opacity-75 hover:opacity-100 px-1" data-act="lock">${obj.lockMovementX ? "🔒" : "🔓"}</button>`;
+        row.addEventListener("click", (e) => {
+          const act = e.target && e.target.dataset && e.target.dataset.act;
+          if (act === "vis") { obj.set("visible", obj.visible === false); fCanvas.renderAll(); renderLayersPanel(); return; }
+          if (act === "lock") {
+            const lk = !obj.lockMovementX;
+            obj.set({ lockMovementX: lk, lockMovementY: lk, lockScalingX: lk, lockScalingY: lk, lockRotation: lk });
+            fCanvas.renderAll(); renderLayersPanel(); return;
+          }
+          fCanvas.setActiveObject(obj);
+          fCanvas.renderAll();
+        });
+        list.appendChild(row);
+      });
+    }
+
+    function syncInspector() {
+      const obj = fCanvas.getActiveObject();
+      const empty = document.getElementById("inspectorEmpty");
+      const props = document.getElementById("inspectorProps");
+      if (!obj || obj.type === "activeSelection") {
+        empty.classList.remove("hidden"); props.classList.add("hidden"); return;
+      }
+      empty.classList.add("hidden"); props.classList.remove("hidden");
+      document.getElementById("propLayerTitle").textContent = obj.layerName || obj.type;
+      document.getElementById("propAngle").value = Math.round(obj.angle || 0);
+      document.getElementById("propOpacity").value = Math.round((obj.opacity ?? 1) * 100);
+
+      const isText = obj.type === "i-text" || obj.type === "text";
+      document.getElementById("propTextSection").classList.toggle("hidden", !isText);
+      document.getElementById("propPhotoSection").classList.toggle("hidden", isText);
+
+      if (isText) {
+        document.getElementById("propTextContent").value = obj.text || "";
+        document.getElementById("propFontFamily").value = obj.fontFamily || "Cormorant Garamond";
+        document.getElementById("propFontSize").value = Math.round(obj.fontSize || 40);
+        document.getElementById("propFontWeight").value = String(obj.fontWeight || "500");
+        document.getElementById("propTextAlign").value = obj.textAlign || "left";
+        document.getElementById("propFillColor").value = obj.fill || "#1d1b18";
+        document.getElementById("propLineHeight").value = obj.lineHeight || 1.35;
+        document.getElementById("propCharSpacing").value = obj.charSpacing || 0;
+      } else {
+        document.getElementById("propStrokeColor").value = obj.stroke || "#ffffff";
+        document.getElementById("propStrokeWidth").value = obj.strokeWidth || 0;
+      }
+      renderLayersPanel();
+    }
+
+    fCanvas.on("selection:created", syncInspector);
+    fCanvas.on("selection:updated", syncInspector);
+    fCanvas.on("selection:cleared", syncInspector);
+
+    // Inspector Bindings
+    const bindProp = (id, evt, fn) => document.getElementById(id).addEventListener(evt, (e) => {
+      const obj = fCanvas.getActiveObject();
+      if (!obj) return;
+      fn(obj, e.target.value);
+      fCanvas.renderAll();
+      pushHistory();
+    });
+    bindProp("propTextContent", "input", (o, v) => { o.set("text", v); o.layerName = `Text: ${v.slice(0, 16)}`; });
+    bindProp("propFontFamily", "change", (o, v) => o.set("fontFamily", v));
+    bindProp("propFontSize", "input", (o, v) => o.set("fontSize", Number(v) || 32));
+    bindProp("propFontWeight", "change", (o, v) => o.set("fontWeight", v));
+    bindProp("propTextAlign", "change", (o, v) => o.set("textAlign", v));
+    bindProp("propFillColor", "input", (o, v) => o.set("fill", v));
+    bindProp("propLineHeight", "input", (o, v) => o.set("lineHeight", Number(v) || 1.3));
+    bindProp("propCharSpacing", "input", (o, v) => o.set("charSpacing", Number(v) || 0));
+    bindProp("propStrokeColor", "input", (o, v) => o.set("stroke", v));
+    bindProp("propStrokeWidth", "input", (o, v) => o.set("strokeWidth", Number(v) || 0));
+    bindProp("propAngle", "input", (o, v) => o.set("angle", Number(v) || 0));
+    bindProp("propOpacity", "input", (o, v) => o.set("opacity", Math.max(0.05, Math.min(1, Number(v) / 100))));
+
+    document.getElementById("propReplacePhotoInput").addEventListener("change", (e) => {
+      const file = e.target.files && e.target.files[0];
+      const obj = fCanvas.getActiveObject();
+      if (!file || !obj) return;
+      const r = new FileReader();
+      r.onload = (ev) => fillFrameWithImage(obj, ev.target.result);
+      r.readAsDataURL(file);
+      e.target.value = "";
+    });
+
+    document.getElementById("btnLayerUp").addEventListener("click", () => { const o = fCanvas.getActiveObject(); if (o) { fCanvas.bringForward(o); renderLayersPanel(); } });
+    document.getElementById("btnLayerDown").addEventListener("click", () => { const o = fCanvas.getActiveObject(); if (o) { fCanvas.sendBackwards(o); renderLayersPanel(); } });
+    document.getElementById("btnLayerDelete").addEventListener("click", () => { const o = fCanvas.getActiveObject(); if (o) { fCanvas.remove(o); fCanvas.discardActiveObject(); fCanvas.renderAll(); } });
+
+    // Quality Check Overlay Slider & Clean Background Toggle
+    document.getElementById("rangeOverlayOpacity").addEventListener("input", (e) => {
+      const v = Number(e.target.value);
+      document.getElementById("valOverlayOpacity").textContent = `${v}%`;
+      const img = document.getElementById("refOverlayImg");
+      img.classList.toggle("hidden", v === 0 || !currentRefDataUrl);
+      img.style.opacity = String(v / 100);
+    });
+
+    function applyBackground(bgColor, bgUrl) {
+      fCanvas.setBackgroundColor(bgColor || "#f7f3ec", fCanvas.renderAll.bind(fCanvas));
+      if (bgUrl && document.getElementById("chkUseCleanBg").checked) {
+        fabric.Image.fromURL(bgUrl, (img) => {
+          img.set({ scaleX: canvasW / img.width, scaleY: canvasH / img.height });
+          fCanvas.setBackgroundImage(img, fCanvas.renderAll.bind(fCanvas));
+        });
+      } else {
+        fCanvas.setBackgroundImage(null, fCanvas.renderAll.bind(fCanvas));
+      }
+    }
+    document.getElementById("chkUseCleanBg").addEventListener("change", () => applyBackground(document.getElementById("inputCanvasBgColor").value, cleanBgDataUrl));
+    document.getElementById("inputCanvasBgColor").addEventListener("input", (e) => {
+      document.getElementById("chkUseCleanBg").checked = false;
+      applyBackground(e.target.value, null);
+    });
+
+    function renderPalette() {
+      const row = document.getElementById("brandPaletteRow");
+      row.innerHTML = "";
+      currentPalette.forEach((hex) => {
+        const b = document.createElement("button");
+        b.type = "button";
+        b.className = "w-7 h-7 rounded-lg border border-stone-500 hover:scale-105 transition";
+        b.style.background = hex;
+        b.title = `${hex} (Click to apply to selected layer)`;
+        b.addEventListener("click", () => {
+          const o = fCanvas.getActiveObject();
+          if (!o) { document.getElementById("inputCanvasBgColor").value = hex; applyBackground(hex, null); return; }
+          if (o.type === "i-text" || o.type === "text" || o.layerType === "shape") o.set("fill", hex);
+          else o.set("stroke", hex);
+          fCanvas.renderAll(); syncInspector();
+        });
+        row.appendChild(b);
+      });
+    }
+    renderPalette();
+
+    // --- Analyze Reference Image (FastAPI /api/analyze OR Client-Side Fallback) ---
+    async function runClientFallbackAnalyze(dataUrl, targetCount) {
+      return new Promise((resolve) => {
+        const img = new Image();
+        img.onload = () => {
+          const W = img.naturalWidth || 1080, H = img.naturalHeight || 1350;
+          const gw = 48, gh = 60, scw = 4, sch = 4;
+          const c = document.createElement("canvas");
+          c.width = gw * scw; c.height = gh * sch;
+          const ctx = c.getContext("2d");
+          ctx.drawImage(img, 0, 0, c.width, c.height);
+          const sd = ctx.getImageData(0, 0, c.width, c.height).data;
+          let bgR = 247, bgG = 243, bgB = 236;
+          const cellPhoto = Array.from({ length: gh }, () => Array(gw).fill(false));
+          for (let gy = 0; gy < gh; gy++) for (let gx = 0; gx < gw; gx++) {
+            let sum = 0, sq = 0, sep = 0, n = 0;
+            for (let py = gy*4; py < (gy+1)*4; py++) for (let px = gx*4; px < (gx+1)*4; px++) {
+              const i = (py * c.width + px) * 4;
+              const l = (0.299*sd[i] + 0.587*sd[i+1] + 0.114*sd[i+2]) / 255;
+              sum += l; sq += l*l;
+              if (sd[i] > 228 && sd[i+1] > 228 && sd[i+2] > 228) sep++;
+              n++;
+            }
+            const m = sum / n, v = Math.max(0, sq / n - m * m);
+            cellPhoto[gy][gx] = (sep / n < 0.25) && v > 0.004;
+          }
+          const vis = Array.from({ length: gh }, () => Array(gw).fill(false));
+          let boxes = [];
+          for (let gy = 0; gy < gh; gy++) for (let gx = 0; gx < gw; gx++) {
+            if (!cellPhoto[gy][gx] || vis[gy][gx]) continue;
+            const st = [[gx, gy]]; vis[gy][gx] = true;
+            let minx = gx, maxx = gx, miny = gy, maxy = gy, cnt = 0;
+            while (st.length) {
+              const [cx, cy] = st.pop(); cnt++;
+              if (cx < minx) minx = cx; if (cx > maxx) maxx = cx;
+              if (cy < miny) miny = cy; if (cy > maxy) maxy = cy;
+              [[1,0],[-1,0],[0,1],[0,-1]].forEach(([dx, dy]) => {
+                const nx = cx+dx, ny = cy+dy;
+                if (nx>=0 && nx<gw && ny>=0 && ny<gh && !vis[ny][nx] && cellPhoto[ny][nx]) { vis[ny][nx] = true; st.push([nx, ny]); }
+              });
+            }
+            if (cnt >= 20) boxes.push({ x: (minx/gw)*W, y: (miny/gh)*H, w: ((maxx-minx+1)/gw)*W, h: ((maxy-miny+1)/gh)*H, confidence: 0.8 });
+          }
+          if (targetCount && targetCount > 0) {
+            while (boxes.length > targetCount) {
+              boxes.sort((a, b) => (a.w * a.h) - (b.w * b.h));
+              boxes.shift();
+            }
+          }
+          const layers = boxes.map((b, i) => ({ id: `photo_${i+1}`, type: "photo", name: `Photo Frame ${i+1}`, ...b, rotation: 0, hasBorder: true, confidence: b.confidence }));
+          layers.push({ id: "text_1", type: "text", name: "Text: Headline", x: W * 0.1, y: H * 0.08, w: W * 0.8, h: 80, content: "Edit your headline here", fontFamily: "Cormorant Garamond", fontSize: Math.round(W * 0.045), fontWeight: "600", textAlign: "center", color: "#1d1b18", confidence: 0.65 });
+          resolve({ ok: true, engine: "Client-Side Browser Scanner", canvas: { width: W, height: H }, backgroundColor: "#f7f3ec", palette: ["#f7f3ec", "#a61c1c", "#1d1b18"], cleanBgBase64: null, layers });
+        };
+        img.src = dataUrl;
+      });
+    }
+
+    async function analyzeAndRebuild(dataUrl) {
+      currentRefDataUrl = dataUrl;
+      document.getElementById("refOverlayImg").src = dataUrl;
+      const targetVal = Number(document.getElementById("inputTargetFrames").value);
+      const targetCount = targetVal > 0 ? targetVal : null;
+      showToast("Scanning reference image...");
+
+      let data = null;
+      try {
+        const res = await fetch("/api/analyze", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ imageBase64: dataUrl, targetFrameCount: targetCount })
+        });
+        if (res.ok) data = await res.json();
+      } catch (_) {}
+
+      if (!data) data = await runClientFallbackAnalyze(dataUrl, targetCount);
+
+      document.getElementById("engineBadge").textContent = `${data.engine} · Zero Paid API`;
+      setCanvasSize(data.canvas.width, data.canvas.height);
+      cleanBgDataUrl = data.cleanBgBase64 || null;
+      currentPalette = data.palette || currentPalette;
+      document.getElementById("inputCanvasBgColor").value = data.backgroundColor || "#f7f3ec";
+      renderPalette();
+
+      suppressHistory = true;
+      fCanvas.clear();
+      applyBackground(data.backgroundColor, cleanBgDataUrl);
+      (data.layers || []).forEach((l) => {
+        if (l.type === "photo") addPhotoPlaceholder(l.x, l.y, l.w, l.h, l.name, l.rotation || 0, l.confidence ?? 0.9, l.borderColor || "#ffffff");
+        else if (l.type === "text") addTextLayer(l);
+      });
+      suppressHistory = false;
+      pushHistory();
+      renderLayersPanel();
+      fCanvas.renderAll();
+      showToast(`Rebuilt ${data.layers.length} editable layers!`);
+    }
+
+    document.getElementById("inputRefUpload").addEventListener("change", (e) => {
+      const f = e.target.files && e.target.files[0];
+      if (!f) return;
+      const r = new FileReader();
+      r.onload = (ev) => analyzeAndRebuild(ev.target.result);
+      r.readAsDataURL(f);
+      e.target.value = "";
+    });
+
+    document.getElementById("btnRecheckFrames").addEventListener("click", () => {
+      if (!currentRefDataUrl) { showToast("Upload a reference image first"); return; }
+      analyzeAndRebuild(currentRefDataUrl);
+    });
+
+    // Exports: PNG, JPG, template.json, Layered PSD
+    function exportRaster(fmt) {
+      fCanvas.discardActiveObject(); fCanvas.renderAll();
+      const url = fCanvas.toDataURL({ format: fmt, quality: 0.95, multiplier: 1 });
+      const a = document.createElement("a");
+      a.download = `post-template.${fmt === "jpeg" ? "jpg" : "png"}`;
+      a.href = url; a.click();
+    }
+    document.getElementById("btnExportPng").addEventListener("click", () => exportRaster("png"));
+    document.getElementById("btnExportJpg").addEventListener("click", () => exportRaster("jpeg"));
+    document.getElementById("btnExportJson").addEventListener("click", () => {
+      const json = { format: "post-template-creator-v1", canvas: { width: canvasW, height: canvasH }, palette: currentPalette, fabric: fCanvas.toJSON(["layerId", "layerType", "layerName", "confidence"]) };
+      const blob = new Blob([JSON.stringify(json, null, 2)], { type: "application/json" });
+      const a = document.createElement("a");
+      a.download = "template.json"; a.href = URL.createObjectURL(blob); a.click();
+    });
+
+    document.getElementById("btnExportPsd").addEventListener("click", () => {
+      if (typeof agPsd === "undefined") { showToast("PSD library loading/offline — use PNG or .json"); return; }
+      fCanvas.discardActiveObject(); fCanvas.renderAll();
+      const children = fCanvas.getObjects().map((obj) => {
+        const c = document.createElement("canvas");
+        c.width = canvasW; c.height = canvasH;
+        const origVis = fCanvas.getObjects().map((o) => o.visible);
+        fCanvas.getObjects().forEach((o) => o.set("visible", o === obj));
+        const bg = fCanvas.backgroundImage;
+        fCanvas.setBackgroundImage(null, () => {});
+        fCanvas.renderAll();
+        c.getContext("2d").drawImage(fCanvas.lowerCanvasEl, 0, 0);
+        fCanvas.getObjects().forEach((o, i) => o.set("visible", origVis[i]));
+        fCanvas.setBackgroundImage(bg, () => {});
+        fCanvas.renderAll();
+        const layer = { name: obj.layerName || obj.type, canvas: c };
+        if (obj.type === "i-text" || obj.type === "text") {
+          layer.text = { text: obj.text, style: { fontSize: obj.fontSize, fillColor: { r: 29, g: 27, b: 24 } } };
+        }
+        return layer;
+      });
+      const buf = agPsd.writePsd({ width: canvasW, height: canvasH, children });
+      const blob = new Blob([buf], { type: "application/octet-stream" });
+      const a = document.createElement("a");
+      a.download = "post-template.psd"; a.href = URL.createObjectURL(blob); a.click();
+      showToast("Exported layered .psd!");
+    });
+
+    // Save & Reuse Library
+    function renderLibrary() {
+      const el = document.getElementById("creatorLibraryList");
+      const list = JSON.parse(localStorage.getItem(LS_CREATOR_LIB) || "[]");
+      el.innerHTML = list.length ? "" : '<div class="text-stone-500 italic text-[11px]">No saved templates yet.</div>';
+      list.forEach((t, i) => {
+        const row = document.createElement("div");
+        row.className = "flex items-center justify-between bg-[#1b1917] rounded-lg px-2.5 py-1.5";
+        row.innerHTML = `<span class="truncate">${t.name}</span><div class="flex gap-1"><button class="text-emerald-400 hover:underline" data-load="${i}">Load</button><button class="text-stone-500 hover:text-red-400" data-del="${i}">×</button></div>`;
+        row.querySelector("[data-load]").addEventListener("click", () => {
+          setCanvasSize(t.canvas.width, t.canvas.height);
+          fCanvas.loadFromJSON(t.fabric, () => { fCanvas.renderAll(); renderLayersPanel(); });
+          showToast(`Loaded "${t.name}"`);
+        });
+        row.querySelector("[data-del]").addEventListener("click", () => {
+          list.splice(i, 1); localStorage.setItem(LS_CREATOR_LIB, JSON.stringify(list)); renderLibrary();
+        });
+        el.appendChild(row);
+      });
+    }
+    renderLibrary();
+
+    document.getElementById("btnSaveLib").addEventListener("click", () => {
+      const name = prompt("Template name:", "Custom Post Template");
+      if (!name || !name.trim()) return;
+      const list = JSON.parse(localStorage.getItem(LS_CREATOR_LIB) || "[]");
+      list.unshift({ name: name.trim(), canvas: { width: canvasW, height: canvasH }, fabric: fCanvas.toJSON(["layerId", "layerType", "layerName", "confidence"]) });
+      localStorage.setItem(LS_CREATOR_LIB, JSON.stringify(list));
+      renderLibrary();
+      showToast(`Saved "${name.trim()}" to Library`);
+    });
+
+    // Starter demo layer
+    pushHistory();
+    renderLayersPanel();
+  </script>
+</body>
+</html>
