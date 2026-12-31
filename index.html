@@ -7,7 +7,7 @@
   <script src="https://cdn.tailwindcss.com/3.4.17"></script>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,500;0,600;0,700;1,500;1,600&family=Inter:wght@400;500;600;700&family=Lora:ital,wght@0,400;0,500;0,600;1,400&family=Noto+Serif+Devanagari:wght@600;700&family=Playfair+Display:ital,wght@0,500;0,600;0,700;1,500&display=swap" rel="stylesheet" />
+  <link href="https://fonts.googleapis.com/css2?family=Caveat:wght@500;700&family=Cormorant+Garamond:ital,wght@0,500;0,600;0,700;1,500;1,600&family=DM+Serif+Display:ital@0;1&family=Inter:wght@400;500;600;700&family=Lora:ital,wght@0,400;0,500;0,600;1,400&family=Noto+Serif+Devanagari:wght@600;700&family=Playfair+Display:ital,wght@0,500;0,600;0,700;1,500&family=Space+Grotesk:wght@400;500;600;700&display=swap" rel="stylesheet" />
   <style>
     body {
       font-family: 'Inter', system-ui, -apple-system, sans-serif;
@@ -200,15 +200,80 @@
                 <option value="lora">Warm Editorial (Lora)</option>
                 <option value="cormorant">Poetic Serif (Cormorant)</option>
                 <option value="playfair">Classic Magazine (Playfair)</option>
+                <option value="dmserif">Bold Display (DM Serif)</option>
                 <option value="inter">Clean Modern (Inter)</option>
+                <option value="space">Geometric Sans (Space Grotesk)</option>
+                <option value="caveat">Handwritten (Caveat)</option>
+                <option value="devanagari">Devanagari Serif (Noto)</option>
               </select>
             </div>
+            <div>
+              <label for="selectTextAlign" class="block text-xs font-medium text-stone-700 mb-1">Text Align</label>
+              <select id="selectTextAlign" class="w-full rounded-lg border border-stone-300 px-2.5 py-1.5 text-xs bg-white focus:outline-none focus:ring-2 focus:ring-[#a61c1c]/30">
+                <option value="auto">Auto (By Layout)</option>
+                <option value="left">Left</option>
+                <option value="center">Center</option>
+                <option value="right">Right</option>
+              </select>
+            </div>
+          </div>
+
+          <div class="grid grid-cols-2 gap-3">
             <div>
               <div class="flex justify-between text-xs font-medium text-stone-700 mb-1">
                 <label for="rangeFontSize">Text Size</label>
                 <span id="valFontSize" class="text-stone-500">40px</span>
               </div>
-              <input id="rangeFontSize" type="range" min="28" max="62" step="1" class="w-full" />
+              <input id="rangeFontSize" type="range" min="24" max="72" step="1" class="w-full" />
+            </div>
+            <div>
+              <div class="flex justify-between text-xs font-medium text-stone-700 mb-1">
+                <label for="rangeLineHeight">Line Height</label>
+                <span id="valLineHeight" class="text-stone-500">1.42×</span>
+              </div>
+              <input id="rangeLineHeight" type="range" min="1.05" max="1.9" step="0.05" class="w-full" />
+            </div>
+          </div>
+
+          <div class="rounded-xl border border-stone-200 bg-stone-50/70 p-2.5 space-y-2">
+            <div class="flex items-center justify-between text-[11px]">
+              <span class="font-semibold text-stone-700">Colors (This Slide)</span>
+              <button id="btnResetSlideColors" type="button" class="text-stone-500 hover:text-[#a61c1c]">Reset to Theme</button>
+            </div>
+            <div class="grid grid-cols-3 gap-2 text-[11px]">
+              <label class="flex items-center gap-1.5 cursor-pointer">
+                <input id="inputSlideTextColor" type="color" class="w-6 h-6 rounded border border-stone-300 cursor-pointer p-0" />
+                <span class="text-stone-700">Font</span>
+              </label>
+              <label class="flex items-center gap-1.5 cursor-pointer">
+                <input id="inputSlideAccentColor" type="color" class="w-6 h-6 rounded border border-stone-300 cursor-pointer p-0" />
+                <span class="text-stone-700">Accent</span>
+              </label>
+              <label class="flex items-center gap-1.5 cursor-pointer">
+                <input id="inputSlideBgColor" type="color" class="w-6 h-6 rounded border border-stone-300 cursor-pointer p-0" />
+                <span class="text-stone-700">Paper</span>
+              </label>
+            </div>
+          </div>
+
+          <div class="rounded-xl border border-stone-200 bg-stone-50/70 p-2.5 space-y-2">
+            <div class="flex items-center justify-between text-[11px]">
+              <span class="font-semibold text-stone-700">Text Position &amp; Rotate</span>
+              <button id="btnResetTextTransform" type="button" class="text-stone-500 hover:text-[#a61c1c]">Reset</button>
+            </div>
+            <div class="grid grid-cols-3 gap-2">
+              <div>
+                <div class="flex justify-between text-[10px] text-stone-600 mb-0.5"><span>Move X</span><span id="valTextX">0</span></div>
+                <input id="rangeTextX" type="range" min="-220" max="220" step="2" class="w-full" />
+              </div>
+              <div>
+                <div class="flex justify-between text-[10px] text-stone-600 mb-0.5"><span>Move Y</span><span id="valTextY">0</span></div>
+                <input id="rangeTextY" type="range" min="-220" max="220" step="2" class="w-full" />
+              </div>
+              <div>
+                <div class="flex justify-between text-[10px] text-stone-600 mb-0.5"><span>Rotate</span><span id="valTextRot">0°</span></div>
+                <input id="rangeTextRot" type="range" min="-25" max="25" step="1" class="w-full" />
+              </div>
             </div>
           </div>
 
@@ -224,50 +289,99 @@
               <option value="closing-card">Closing — Minimal Sakha Sign-Off</option>
             </select>
           </div>
+
+          <div class="grid grid-cols-2 gap-2 pt-1">
+            <button id="btnSaveNow" type="button" class="py-1.5 px-3 rounded-lg bg-stone-900 hover:bg-stone-800 text-white text-xs font-semibold transition">💾 Save Post</button>
+            <button id="btnApplyFontColorsAll" type="button" class="py-1.5 px-3 rounded-lg border border-stone-300 bg-white hover:bg-stone-50 text-stone-700 text-xs font-medium transition">Apply Style to All</button>
+          </div>
         </div>
 
-        <!-- Tab 2: Photo & Paper Style -->
-        <div id="panelPhoto" class="p-4 space-y-4 hidden">
+        <!-- Tab 2: Photo & Element Controls -->
+        <div id="panelPhoto" class="p-4 space-y-3.5 hidden">
           <div>
-            <label class="block text-xs font-medium text-stone-700 mb-1.5">Swap Slide Photo</label>
-            <label class="flex items-center justify-center gap-2 w-full px-3 py-2.5 rounded-xl border border-dashed border-stone-300 bg-stone-50 hover:bg-stone-100 text-xs font-medium text-stone-700 cursor-pointer transition">
+            <div class="flex items-center justify-between mb-1.5">
+              <label class="text-xs font-medium text-stone-700">Select or Replace Photo</label>
+              <button id="btnClearCustomPhoto" type="button" class="text-[11px] text-stone-500 hover:text-[#a61c1c]">Use Preset</button>
+            </div>
+            <div id="quickPhotoGrid" class="grid grid-cols-5 gap-1.5 mb-2"></div>
+            <label class="flex items-center justify-center gap-2 w-full px-3 py-2 rounded-xl border border-dashed border-stone-300 bg-stone-50 hover:bg-stone-100 text-xs font-medium text-stone-700 cursor-pointer transition">
               <svg class="w-4 h-4 text-stone-500" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-8l-4-4m0 0L8 8m4-4v12"/></svg>
               <span>Upload custom photo (JPG / PNG / WebP)</span>
               <input id="inputPhotoUpload" type="file" accept="image/*" class="hidden" />
             </label>
           </div>
 
-          <div class="space-y-3">
-            <div>
-              <div class="flex justify-between text-xs font-medium text-stone-700 mb-1">
-                <label for="rangeZoom">Photo Zoom</label>
-                <span id="valZoom" class="text-stone-500">1.00×</span>
-              </div>
-              <input id="rangeZoom" type="range" min="1" max="1.8" step="0.02" class="w-full" />
+          <div class="rounded-xl border border-stone-200 bg-stone-50/70 p-2.5 space-y-2.5">
+            <div class="flex items-center justify-between text-[11px]">
+              <span class="font-semibold text-stone-700">Photo Resize, Crop &amp; Rotate</span>
+              <button id="btnResetPhotoTransform" type="button" class="text-stone-500 hover:text-[#a61c1c]">Reset</button>
             </div>
-            <div class="grid grid-cols-2 gap-3">
+            <div class="grid grid-cols-2 gap-2.5">
               <div>
-                <div class="flex justify-between text-xs font-medium text-stone-700 mb-1">
-                  <label for="rangePosX">Horizontal Crop</label>
-                  <span id="valPosX" class="text-stone-500">50%</span>
-                </div>
+                <div class="flex justify-between text-[11px] text-stone-700 mb-0.5"><label for="rangeZoom">Resize / Zoom</label><span id="valZoom" class="text-stone-500">1.00×</span></div>
+                <input id="rangeZoom" type="range" min="0.8" max="2.2" step="0.02" class="w-full" />
+              </div>
+              <div>
+                <div class="flex justify-between text-[11px] text-stone-700 mb-0.5"><label for="rangePhotoRotate">Rotate</label><span id="valPhotoRotate" class="text-stone-500">0°</span></div>
+                <input id="rangePhotoRotate" type="range" min="-45" max="45" step="1" class="w-full" />
+              </div>
+            </div>
+            <div class="grid grid-cols-3 gap-2">
+              <div>
+                <div class="flex justify-between text-[10px] text-stone-600 mb-0.5"><span>Pan X</span><span id="valPosX">50%</span></div>
                 <input id="rangePosX" type="range" min="0" max="100" step="1" class="w-full" />
               </div>
               <div>
-                <div class="flex justify-between text-xs font-medium text-stone-700 mb-1">
-                  <label for="rangePosY">Vertical Crop</label>
-                  <span id="valPosY" class="text-stone-500">50%</span>
-                </div>
+                <div class="flex justify-between text-[10px] text-stone-600 mb-0.5"><span>Pan Y</span><span id="valPosY">50%</span></div>
                 <input id="rangePosY" type="range" min="0" max="100" step="1" class="w-full" />
+              </div>
+              <div>
+                <div class="flex justify-between text-[10px] text-stone-600 mb-0.5"><span>Radius</span><span id="valPhotoRadius">0px</span></div>
+                <input id="rangePhotoRadius" type="range" min="0" max="48" step="2" class="w-full" />
               </div>
             </div>
           </div>
 
-          <div class="pt-2 border-t border-stone-100 space-y-3">
+          <div class="rounded-xl border border-stone-200 bg-stone-50/70 p-2.5 space-y-2.5">
             <div class="flex items-center justify-between">
-              <span class="text-xs font-medium text-stone-700">Watercolor Poppy Botanical</span>
-              <input id="togglePoppy" type="checkbox" class="rounded border-stone-300 text-[#a61c1c] focus:ring-[#a61c1c]" checked />
+              <label class="inline-flex items-center gap-1.5 text-[11px] font-semibold text-stone-700 cursor-pointer">
+                <input id="togglePoppy" type="checkbox" class="rounded border-stone-300 text-[#a61c1c] focus:ring-[#a61c1c]" checked />
+                Decorative Element
+              </label>
+              <button id="btnResetElement" type="button" class="text-[11px] text-stone-500 hover:text-[#a61c1c]">Reset</button>
             </div>
+            <select id="selectElementKey" class="w-full rounded-lg border border-stone-300 px-2.5 py-1.5 text-xs bg-white">
+              <option value="poppy1">Watercolor Poppy (Single)</option>
+              <option value="poppy2">Paired Poppies + Washi Tape</option>
+              <option value="logo">Sakha Tree Emblem</option>
+            </select>
+            <div class="grid grid-cols-3 gap-2">
+              <div>
+                <div class="flex justify-between text-[10px] text-stone-600 mb-0.5"><span>Resize</span><span id="valElemScale">1.0×</span></div>
+                <input id="rangeElemScale" type="range" min="0.4" max="1.8" step="0.05" class="w-full" />
+              </div>
+              <div>
+                <div class="flex justify-between text-[10px] text-stone-600 mb-0.5"><span>Rotate</span><span id="valElemRotate">0°</span></div>
+                <input id="rangeElemRotate" type="range" min="-180" max="180" step="2" class="w-full" />
+              </div>
+              <div>
+                <div class="flex justify-between text-[10px] text-stone-600 mb-0.5"><span>Opacity</span><span id="valElemOpacity">96%</span></div>
+                <input id="rangeElemOpacity" type="range" min="0.2" max="1" step="0.04" class="w-full" />
+              </div>
+            </div>
+            <div class="grid grid-cols-2 gap-2">
+              <div>
+                <div class="flex justify-between text-[10px] text-stone-600 mb-0.5"><span>Move X</span><span id="valElemX">0</span></div>
+                <input id="rangeElemX" type="range" min="-250" max="250" step="4" class="w-full" />
+              </div>
+              <div>
+                <div class="flex justify-between text-[10px] text-stone-600 mb-0.5"><span>Move Y</span><span id="valElemY">0</span></div>
+                <input id="rangeElemY" type="range" min="-250" max="250" step="4" class="w-full" />
+              </div>
+            </div>
+          </div>
+
+          <div class="pt-1 border-t border-stone-100 space-y-2.5">
 
             <div>
               <span class="block text-xs font-medium text-stone-700 mb-1.5">Paper Background (All Slides)</span>
@@ -610,16 +724,39 @@ What's your favourite Sakha memory? Drop it in the comments 👇
       switch (key) {
         case "cormorant": return "'Cormorant Garamond', Georgia, serif";
         case "playfair": return "'Playfair Display', Georgia, serif";
-        case "inter": return "'Inter', sans-serif";
+        case "dmserif": return "'DM Serif Display', Georgia, serif";
+        case "inter": return "'Inter', system-ui, sans-serif";
+        case "space": return "'Space Grotesk', system-ui, sans-serif";
+        case "caveat": return "'Caveat', cursive";
+        case "devanagari": return "'Noto Serif Devanagari', Georgia, serif";
+        case "lora":
         default: return "'Lora', Georgia, serif";
       }
     }
 
-    function drawCoverImage(ctx, img, x, y, w, h, zoom, posX, posY) {
+    function roundedRectPath(ctx, x, y, w, h, r) {
+      const rad = Math.max(0, Math.min(r || 0, Math.min(w, h) / 2));
+      ctx.beginPath();
+      if (rad === 0) {
+        ctx.rect(x, y, w, h);
+      } else {
+        ctx.moveTo(x + rad, y);
+        ctx.lineTo(x + w - rad, y);
+        ctx.quadraticCurveTo(x + w, y, x + w, y + rad);
+        ctx.lineTo(x + w, y + h - rad);
+        ctx.quadraticCurveTo(x + w, y + h, x + w - rad, y + h);
+        ctx.lineTo(x + rad, y + h);
+        ctx.quadraticCurveTo(x, y + h, x, y + h - rad);
+        ctx.lineTo(x, y + rad);
+        ctx.quadraticCurveTo(x, y, x + rad, y);
+        ctx.closePath();
+      }
+    }
+
+    function drawCoverImage(ctx, img, x, y, w, h, zoom, posX, posY, rotDeg = 0, radius = 0) {
       if (!img) return;
       ctx.save();
-      ctx.beginPath();
-      ctx.rect(x, y, w, h);
+      roundedRectPath(ctx, x, y, w, h, radius);
       ctx.clip();
 
       const imgRatio = img.width / img.height;
@@ -634,7 +771,14 @@ What's your favourite Sakha memory? Drop it in the comments 👇
       }
       const dx = x - (drawW - w) * (posX / 100);
       const dy = y - (drawH - h) * (posY / 100);
-      ctx.drawImage(img, dx, dy, drawW, drawH);
+      if (rotDeg) {
+        const cx = x + w / 2, cy = y + h / 2;
+        ctx.translate(cx, cy);
+        ctx.rotate((rotDeg * Math.PI) / 180);
+        ctx.drawImage(img, dx - cx, dy - cy, drawW, drawH);
+      } else {
+        ctx.drawImage(img, dx, dy, drawW, drawH);
+      }
       ctx.restore();
     }
 
@@ -692,52 +836,86 @@ What's your favourite Sakha memory? Drop it in the comments 👇
       ctx.restore();
     }
 
-    function drawMultiplyImage(ctx, img, x, y, w, h, alpha = 0.96) {
+    function drawMultiplyImage(ctx, img, x, y, w, h, alpha = 0.96, scale = 1, rotDeg = 0, ox = 0, oy = 0) {
       if (!img) return;
       ctx.save();
-      ctx.globalCompositeOperation = "multiply";
+      ctx.globalCompositeOperation = state.isDarkTheme ? "source-over" : "multiply";
       ctx.globalAlpha = alpha;
-      ctx.drawImage(img, x, y, w, h);
+      const cx = x + w / 2 + ox;
+      const cy = y + h / 2 + oy;
+      ctx.translate(cx, cy);
+      if (rotDeg) ctx.rotate((rotDeg * Math.PI) / 180);
+      ctx.scale(scale, scale);
+      ctx.drawImage(img, -w / 2, -h / 2, w, h);
       ctx.restore();
     }
 
-    function drawPhotoCard(ctx, img, x, y, w, h, zoom, posX, posY) {
+    function drawSlideElement(ctx, img, x, y, w, h, slide) {
+      drawMultiplyImage(
+        ctx, img, x, y, w, h,
+        slide.poppyOpacity ?? 0.96,
+        slide.poppyScale ?? 1,
+        slide.poppyRotate ?? 0,
+        slide.poppyOffsetX ?? 0,
+        slide.poppyOffsetY ?? 0
+      );
+    }
+
+    function drawPhotoCard(ctx, img, x, y, w, h, zoom, posX, posY, rotDeg = 0, radius = 0) {
       ctx.save();
       ctx.shadowColor = "rgba(35, 25, 18, 0.14)";
       ctx.shadowBlur = 28;
       ctx.shadowOffsetY = 10;
-      ctx.fillStyle = "#ffffff";
-      ctx.fillRect(x, y, w, h);
+      ctx.fillStyle = state.isDarkTheme ? "#262320" : "#ffffff";
+      roundedRectPath(ctx, x, y, w, h, radius);
+      ctx.fill();
       ctx.restore();
-      drawCoverImage(ctx, img, x, y, w, h, zoom, posX, posY);
+      drawCoverImage(ctx, img, x, y, w, h, zoom, posX, posY, rotDeg, radius);
     }
 
-    function drawTagAndQuote(ctx, slide, x, y, maxW, align = "left") {
+    function drawTagAndQuote(ctx, slide, x, y, maxW, defaultAlign = "left") {
       const fontFam = getFontFamily(slide.font);
+      const align = slide.textAlign && slide.textAlign !== "auto" ? slide.textAlign : defaultAlign;
+      const accentCol = slide.accentColorOverride || state.accentColor;
+      const textCol = slide.textColorOverride || state.textColor;
+      const ox = slide.textOffsetX || 0;
+      const oy = slide.textOffsetY || 0;
+      const rot = slide.textRotate || 0;
+      const lhMult = slide.lineHeight || 1.42;
+
+      ctx.save();
+      const pivotX = x + maxW / 2 + ox;
+      const pivotY = y + 120 + oy;
+      ctx.translate(pivotX, pivotY);
+      if (rot) ctx.rotate((rot * Math.PI) / 180);
+      ctx.translate(-(x + maxW / 2), -(y + 120));
+
       let cursorY = y;
+      const anchorX = align === "center" ? x + maxW / 2 : align === "right" ? x + maxW : x;
 
       if (slide.showTag && slide.tag.trim()) {
         ctx.save();
         ctx.font = "600 24px 'Inter', sans-serif";
-        ctx.fillStyle = state.accentColor;
+        ctx.fillStyle = accentCol;
         ctx.textAlign = align;
         ctx.textBaseline = "top";
         const tagText = slide.tag.trim().toUpperCase();
-        // Letter-spaced feel
-        ctx.fillText(tagText.split("").join(" "), align === "center" ? x + maxW / 2 : x, cursorY);
+        ctx.fillText(tagText.split("").join(" "), anchorX, cursorY);
         cursorY += 40;
 
-        // Clean thin ink underline
-        ctx.strokeStyle = state.textColor;
+        ctx.strokeStyle = textCol;
         ctx.globalAlpha = 0.35;
         ctx.lineWidth = 2.5;
         ctx.beginPath();
         if (align === "center") {
-          ctx.moveTo(x + maxW / 2 - 48, cursorY);
-          ctx.lineTo(x + maxW / 2 + 48, cursorY);
+          ctx.moveTo(anchorX - 48, cursorY);
+          ctx.lineTo(anchorX + 48, cursorY);
+        } else if (align === "right") {
+          ctx.moveTo(anchorX - 92, cursorY);
+          ctx.lineTo(anchorX, cursorY);
         } else {
-          ctx.moveTo(x, cursorY);
-          ctx.lineTo(x + 92, cursorY);
+          ctx.moveTo(anchorX, cursorY);
+          ctx.lineTo(anchorX + 92, cursorY);
         }
         ctx.stroke();
         ctx.restore();
@@ -746,16 +924,16 @@ What's your favourite Sakha memory? Drop it in the comments 👇
 
       ctx.save();
       ctx.font = `500 ${slide.fontSize}px ${fontFam}`;
-      ctx.fillStyle = state.textColor;
+      ctx.fillStyle = textCol;
       ctx.textAlign = align;
       ctx.textBaseline = "top";
       const lines = wrapLines(ctx, slide.body, maxW);
-      const lineHeight = Math.round(slide.fontSize * 1.42);
-      const anchorX = align === "center" ? x + maxW / 2 : x;
+      const lineHeight = Math.round(slide.fontSize * lhMult);
       for (const ln of lines) {
         ctx.fillText(ln, anchorX, cursorY);
         cursorY += lineHeight;
       }
+      ctx.restore();
       ctx.restore();
     }
 
@@ -764,7 +942,10 @@ What's your favourite Sakha memory? Drop it in the comments 👇
       const W = 1080;
       const H = 1350;
       ctx.clearRect(0, 0, W, H);
-      drawPaperBackground(ctx, W, H, state.paperColor);
+      const slideBg = slide.bgColorOverride || state.paperColor;
+      const slideAccent = slide.accentColorOverride || state.accentColor;
+      const slideText = slide.textColorOverride || state.textColor;
+      drawPaperBackground(ctx, W, H, slideBg);
 
       const photoSrc = slide.customPhoto || ASSETS[slide.photoKey];
       const [photoImg, poppyImg, logoImg] = await Promise.all([
@@ -776,11 +957,11 @@ What's your favourite Sakha memory? Drop it in the comments 👇
       if (slide.layout === "wave-cover") {
         // Top full-bleed photo
         const photoH = 740;
-        drawCoverImage(ctx, photoImg, 0, 0, W, photoH, slide.zoom, slide.posX, slide.posY);
+        drawCoverImage(ctx, photoImg, 0, 0, W, photoH, slide.zoom, slide.posX, slide.posY, slide.photoRotate || 0, slide.photoRadius || 0);
 
         // Organic scalloped cream wave rising over bottom of photo (signature Sakha cover look)
         ctx.save();
-        ctx.fillStyle = state.paperColor;
+        ctx.fillStyle = slideBg;
         ctx.beginPath();
         ctx.moveTo(0, photoH - 22);
         ctx.bezierCurveTo(175, photoH - 78, 305, photoH + 18, 465, photoH - 34);
@@ -796,10 +977,10 @@ What's your favourite Sakha memory? Drop it in the comments 👇
         if (slide.showTag && slide.tag.trim()) {
           ctx.save();
           ctx.font = "700 132px 'Noto Serif Devanagari', serif";
-          ctx.fillStyle = state.accentColor;
+          ctx.fillStyle = slideAccent;
           ctx.textAlign = "center";
           ctx.textBaseline = "middle";
-          ctx.fillText(slide.tag.trim(), W / 2, 875);
+          ctx.fillText(slide.tag.trim(), W / 2 + (slide.textOffsetX || 0), 875 + (slide.textOffsetY || 0));
           ctx.restore();
         }
 
@@ -807,10 +988,10 @@ What's your favourite Sakha memory? Drop it in the comments 👇
         if (slide.body && slide.body.trim()) {
           ctx.save();
           ctx.font = `italic 500 ${slide.fontSize}px ${getFontFamily(slide.font)}`;
-          ctx.fillStyle = state.textColor;
+          ctx.fillStyle = slideText;
           ctx.textAlign = "center";
           ctx.textBaseline = "middle";
-          ctx.fillText(slide.body.trim(), W / 2, 978);
+          ctx.fillText(slide.body.trim(), W / 2 + (slide.textOffsetX || 0), 978 + (slide.textOffsetY || 0));
           ctx.restore();
         }
 
@@ -837,12 +1018,12 @@ What's your favourite Sakha memory? Drop it in the comments 👇
       } else if (slide.layout === "poppy-left-photo-bottom") {
         // Botanical poppy curving down left edge
         if (slide.showPoppy && poppyImg) {
-          drawMultiplyImage(ctx, poppyImg, -75, 40, 490, 650, 0.96);
+          drawSlideElement(ctx, poppyImg, -75, 40, 490, 650, slide);
         }
         // Quote on upper right
         drawTagAndQuote(ctx, slide, 385, 145, 625, "left");
         // Candid photo on lower portion
-        drawPhotoCard(ctx, photoImg, 120, 685, 880, 565, slide.zoom, slide.posX, slide.posY);
+        drawPhotoCard(ctx, photoImg, 120, 685, 880, 565, slide.zoom, slide.posX, slide.posY, slide.photoRotate || 0, slide.photoRadius || 0);
 
         // Subtle IG handle watermark bottom-right
         if (slide.footer && slide.footer.trim()) {
@@ -855,11 +1036,11 @@ What's your favourite Sakha memory? Drop it in the comments 👇
         }
       } else if (slide.layout === "photo-top-poppy-right") {
         // Top wide candid photo (inspired by 1000098992.webp)
-        drawPhotoCard(ctx, photoImg, 70, 72, 860, 565, slide.zoom, slide.posX, slide.posY);
+        drawPhotoCard(ctx, photoImg, 70, 72, 860, 565, slide.zoom, slide.posX, slide.posY, slide.photoRotate || 0, slide.photoRadius || 0);
 
         // Paired watercolor poppies with washi tape on lower right
         if (slide.showPoppy && poppyImg) {
-          drawMultiplyImage(ctx, poppyImg, 615, 650, 470, 625, 0.96);
+          drawSlideElement(ctx, poppyImg, 615, 650, 470, 625, slide);
         }
 
         // Editorial quote on lower left
@@ -879,11 +1060,11 @@ What's your favourite Sakha memory? Drop it in the comments 👇
 
         // Botanical poppy on upper right
         if (slide.showPoppy && poppyImg) {
-          drawMultiplyImage(ctx, poppyImg, 645, 75, 455, 605, 0.96);
+          drawSlideElement(ctx, poppyImg, 645, 75, 455, 605, slide);
         }
 
         // Candid photo on lower portion
-        drawPhotoCard(ctx, photoImg, 84, 685, 860, 565, slide.zoom, slide.posX, slide.posY);
+        drawPhotoCard(ctx, photoImg, 84, 685, 860, 565, slide.zoom, slide.posX, slide.posY, slide.photoRotate || 0, slide.photoRadius || 0);
 
         if (slide.footer && slide.footer.trim()) {
           ctx.save();
@@ -895,7 +1076,7 @@ What's your favourite Sakha memory? Drop it in the comments 👇
         }
       } else if (slide.layout === "editorial-overlay") {
         // Full-bleed Instagram editorial photo with dark/tinted atmospheric gradient & crisp typography
-        drawCoverImage(ctx, photoImg, 0, 0, W, H, slide.zoom, slide.posX, slide.posY);
+        drawCoverImage(ctx, photoImg, 0, 0, W, H, slide.zoom, slide.posX, slide.posY, slide.photoRotate || 0, slide.photoRadius || 0);
 
         const grad = ctx.createLinearGradient(0, H * 0.28, 0, H);
         grad.addColorStop(0, "rgba(18, 16, 14, 0.04)");
@@ -959,11 +1140,11 @@ What's your favourite Sakha memory? Drop it in the comments 👇
         ctx.fillRect(cardX, cardY, cardW, cardH);
         ctx.restore();
 
-        drawCoverImage(ctx, photoImg, cardX + 26, cardY + 26, cardW - 52, cardH - 52, slide.zoom, slide.posX, slide.posY);
+        drawCoverImage(ctx, photoImg, cardX + 26, cardY + 26, cardW - 52, cardH - 52, slide.zoom, slide.posX, slide.posY, slide.photoRotate || 0, slide.photoRadius || 0);
 
         // Optional subtle poppy corner accent
         if (slide.showPoppy && poppyImg && !state.isDarkTheme) {
-          drawMultiplyImage(ctx, poppyImg, W - 265, 810, 290, 385, 0.85);
+          drawSlideElement(ctx, poppyImg, W - 265, 810, 290, 385, slide);
         }
 
         drawTagAndQuote(ctx, slide, framePad + 6, 868, slide.showPoppy && !state.isDarkTheme ? 660 : cardW - 12, "left");
@@ -979,7 +1160,7 @@ What's your favourite Sakha memory? Drop it in the comments 👇
       } else if (slide.layout === "closing-card") {
         // Decorative botanical poppies framing top-right & bottom-left
         if (slide.showPoppy && poppyImg) {
-          drawMultiplyImage(ctx, poppyImg, 660, 45, 410, 545, 0.92);
+          drawSlideElement(ctx, poppyImg, 660, 45, 410, 545, slide);
         }
         const singlePoppy = await loadImage(ASSETS.poppy1);
         if (slide.showPoppy && singlePoppy) {
@@ -1100,6 +1281,43 @@ What's your favourite Sakha memory? Drop it in the comments 👇
       document.getElementById("rangePosY").value = s.posY;
       document.getElementById("valPosY").textContent = `${s.posY}%`;
       document.getElementById("togglePoppy").checked = s.showPoppy;
+
+      document.getElementById("selectTextAlign").value = s.textAlign || "auto";
+      const lh = s.lineHeight || 1.42;
+      document.getElementById("rangeLineHeight").value = lh;
+      document.getElementById("valLineHeight").textContent = `${lh.toFixed(2)}×`;
+      document.getElementById("inputSlideTextColor").value = s.textColorOverride || state.textColor;
+      document.getElementById("inputSlideAccentColor").value = s.accentColorOverride || state.accentColor;
+      document.getElementById("inputSlideBgColor").value = s.bgColorOverride || state.paperColor;
+
+      const tx = s.textOffsetX || 0, ty = s.textOffsetY || 0, tr = s.textRotate || 0;
+      document.getElementById("rangeTextX").value = tx;
+      document.getElementById("valTextX").textContent = tx;
+      document.getElementById("rangeTextY").value = ty;
+      document.getElementById("valTextY").textContent = ty;
+      document.getElementById("rangeTextRot").value = tr;
+      document.getElementById("valTextRot").textContent = `${tr}°`;
+
+      const pr = s.photoRotate || 0, prad = s.photoRadius || 0;
+      document.getElementById("rangePhotoRotate").value = pr;
+      document.getElementById("valPhotoRotate").textContent = `${pr}°`;
+      document.getElementById("rangePhotoRadius").value = prad;
+      document.getElementById("valPhotoRadius").textContent = `${prad}px`;
+
+      document.getElementById("selectElementKey").value = s.poppyKey || "poppy1";
+      const es = s.poppyScale ?? 1, er = s.poppyRotate ?? 0, eo = s.poppyOpacity ?? 0.96, ex = s.poppyOffsetX ?? 0, ey = s.poppyOffsetY ?? 0;
+      document.getElementById("rangeElemScale").value = es;
+      document.getElementById("valElemScale").textContent = `${es.toFixed(2)}×`;
+      document.getElementById("rangeElemRotate").value = er;
+      document.getElementById("valElemRotate").textContent = `${er}°`;
+      document.getElementById("rangeElemOpacity").value = eo;
+      document.getElementById("valElemOpacity").textContent = `${Math.round(eo * 100)}%`;
+      document.getElementById("rangeElemX").value = ex;
+      document.getElementById("valElemX").textContent = ex;
+      document.getElementById("rangeElemY").value = ey;
+      document.getElementById("valElemY").textContent = ey;
+
+      if (typeof window.__renderQuickPhotoGrid === "function") window.__renderQuickPhotoGrid();
     }
 
     async function renderCurrent() {
@@ -2068,6 +2286,197 @@ What's your favourite Sakha memory? Drop it in the comments 👇
       saveProjects(projects);
       renderProjectSelect();
     }
+
+    // --- Quick Photo Picker, Transform, Color & Save Controls ---
+    window.__renderQuickPhotoGrid = function () {
+      const grid = document.getElementById("quickPhotoGrid");
+      if (!grid) return;
+      const s = state.slides[state.currentIndex];
+      const keys = ["cover", "sessions", "unsung", "village", "meetups"];
+      grid.innerHTML = "";
+      keys.forEach((k) => {
+        const btn = document.createElement("button");
+        btn.type = "button";
+        const active = !s.customPhoto && s.photoKey === k;
+        btn.className = `aspect-square rounded-lg overflow-hidden border-2 transition ${active ? "border-[#a61c1c]" : "border-stone-200 hover:border-stone-400"}`;
+        btn.title = k;
+        btn.innerHTML = `<img src="${ASSETS[k]}" class="w-full h-full object-cover" />`;
+        btn.addEventListener("click", () => {
+          s.photoKey = k;
+          s.customPhoto = null;
+          window.__renderQuickPhotoGrid();
+          renderCurrent();
+          persistActiveProject();
+          showToast(`Photo switched to ${k}`);
+        });
+        grid.appendChild(btn);
+      });
+    };
+    window.__renderQuickPhotoGrid();
+
+    document.getElementById("btnClearCustomPhoto").addEventListener("click", () => {
+      state.slides[state.currentIndex].customPhoto = null;
+      window.__renderQuickPhotoGrid();
+      renderCurrent();
+      persistActiveProject();
+      showToast("Restored preset photo");
+    });
+
+    document.getElementById("selectTextAlign").addEventListener("change", (e) => {
+      state.slides[state.currentIndex].textAlign = e.target.value;
+      renderCurrent();
+    });
+    document.getElementById("rangeLineHeight").addEventListener("input", (e) => {
+      const v = Number(e.target.value);
+      state.slides[state.currentIndex].lineHeight = v;
+      document.getElementById("valLineHeight").textContent = `${v.toFixed(2)}×`;
+      renderCurrent();
+    });
+    document.getElementById("inputSlideTextColor").addEventListener("input", (e) => {
+      state.slides[state.currentIndex].textColorOverride = e.target.value;
+      renderCurrent();
+    });
+    document.getElementById("inputSlideAccentColor").addEventListener("input", (e) => {
+      state.slides[state.currentIndex].accentColorOverride = e.target.value;
+      renderCurrent();
+    });
+    document.getElementById("inputSlideBgColor").addEventListener("input", (e) => {
+      state.slides[state.currentIndex].bgColorOverride = e.target.value;
+      renderCurrent();
+    });
+    document.getElementById("btnResetSlideColors").addEventListener("click", () => {
+      const s = state.slides[state.currentIndex];
+      delete s.textColorOverride;
+      delete s.accentColorOverride;
+      delete s.bgColorOverride;
+      syncInspector();
+      renderCurrent();
+      persistActiveProject();
+      showToast("Slide colors reset to theme");
+    });
+
+    document.getElementById("rangeTextX").addEventListener("input", (e) => {
+      const v = Number(e.target.value);
+      state.slides[state.currentIndex].textOffsetX = v;
+      document.getElementById("valTextX").textContent = v;
+      renderCurrent();
+    });
+    document.getElementById("rangeTextY").addEventListener("input", (e) => {
+      const v = Number(e.target.value);
+      state.slides[state.currentIndex].textOffsetY = v;
+      document.getElementById("valTextY").textContent = v;
+      renderCurrent();
+    });
+    document.getElementById("rangeTextRot").addEventListener("input", (e) => {
+      const v = Number(e.target.value);
+      state.slides[state.currentIndex].textRotate = v;
+      document.getElementById("valTextRot").textContent = `${v}°`;
+      renderCurrent();
+    });
+    document.getElementById("btnResetTextTransform").addEventListener("click", () => {
+      const s = state.slides[state.currentIndex];
+      s.textOffsetX = 0; s.textOffsetY = 0; s.textRotate = 0;
+      syncInspector();
+      renderCurrent();
+      persistActiveProject();
+    });
+
+    document.getElementById("rangePhotoRotate").addEventListener("input", (e) => {
+      const v = Number(e.target.value);
+      state.slides[state.currentIndex].photoRotate = v;
+      document.getElementById("valPhotoRotate").textContent = `${v}°`;
+      renderCurrent();
+    });
+    document.getElementById("rangePhotoRadius").addEventListener("input", (e) => {
+      const v = Number(e.target.value);
+      state.slides[state.currentIndex].photoRadius = v;
+      document.getElementById("valPhotoRadius").textContent = `${v}px`;
+      renderCurrent();
+    });
+    document.getElementById("btnResetPhotoTransform").addEventListener("click", () => {
+      const s = state.slides[state.currentIndex];
+      s.zoom = 1.0; s.posX = 50; s.posY = 50; s.photoRotate = 0; s.photoRadius = 0;
+      syncInspector();
+      renderCurrent();
+      persistActiveProject();
+    });
+
+    document.getElementById("selectElementKey").addEventListener("change", (e) => {
+      state.slides[state.currentIndex].poppyKey = e.target.value;
+      state.slides[state.currentIndex].showPoppy = true;
+      document.getElementById("togglePoppy").checked = true;
+      renderCurrent();
+    });
+    document.getElementById("rangeElemScale").addEventListener("input", (e) => {
+      const v = Number(e.target.value);
+      state.slides[state.currentIndex].poppyScale = v;
+      document.getElementById("valElemScale").textContent = `${v.toFixed(2)}×`;
+      renderCurrent();
+    });
+    document.getElementById("rangeElemRotate").addEventListener("input", (e) => {
+      const v = Number(e.target.value);
+      state.slides[state.currentIndex].poppyRotate = v;
+      document.getElementById("valElemRotate").textContent = `${v}°`;
+      renderCurrent();
+    });
+    document.getElementById("rangeElemOpacity").addEventListener("input", (e) => {
+      const v = Number(e.target.value);
+      state.slides[state.currentIndex].poppyOpacity = v;
+      document.getElementById("valElemOpacity").textContent = `${Math.round(v * 100)}%`;
+      renderCurrent();
+    });
+    document.getElementById("rangeElemX").addEventListener("input", (e) => {
+      const v = Number(e.target.value);
+      state.slides[state.currentIndex].poppyOffsetX = v;
+      document.getElementById("valElemX").textContent = v;
+      renderCurrent();
+    });
+    document.getElementById("rangeElemY").addEventListener("input", (e) => {
+      const v = Number(e.target.value);
+      state.slides[state.currentIndex].poppyOffsetY = v;
+      document.getElementById("valElemY").textContent = v;
+      renderCurrent();
+    });
+    document.getElementById("btnResetElement").addEventListener("click", () => {
+      const s = state.slides[state.currentIndex];
+      s.poppyScale = 1; s.poppyRotate = 0; s.poppyOpacity = 0.96; s.poppyOffsetX = 0; s.poppyOffsetY = 0;
+      syncInspector();
+      renderCurrent();
+      persistActiveProject();
+    });
+
+    document.getElementById("btnSaveNow").addEventListener("click", () => {
+      persistActiveProject();
+      showToast("💾 Post saved to workspace!");
+    });
+    document.getElementById("btnApplyFontColorsAll").addEventListener("click", () => {
+      const cur = state.slides[state.currentIndex];
+      state.slides.forEach((sl) => {
+        sl.font = cur.font;
+        if (cur.textColorOverride) sl.textColorOverride = cur.textColorOverride;
+        if (cur.accentColorOverride) sl.accentColorOverride = cur.accentColorOverride;
+        if (cur.bgColorOverride) sl.bgColorOverride = cur.bgColorOverride;
+        if (cur.lineHeight) sl.lineHeight = cur.lineHeight;
+      });
+      persistActiveProject();
+      showToast("Applied font & colors to all slides!");
+    });
+
+    // Click on canvas to jump to Photo/Element or Text controls
+    document.getElementById("previewCanvas").addEventListener("click", (e) => {
+      const rect = e.target.getBoundingClientRect();
+      const ry = (e.clientY - rect.top) / rect.height;
+      const s = state.slides[state.currentIndex];
+      const isTopPhoto = s.layout === "wave-cover" || s.layout === "photo-top-poppy-right" || s.layout === "polaroid-frame";
+      const clickedPhoto = isTopPhoto ? ry < 0.56 : ry > 0.5;
+      if (clickedPhoto) {
+        setTab("Photo");
+        showToast("Selected Photo & Element controls");
+      } else {
+        setTab("Design");
+        showToast("Selected Text & Color controls");
+      }
+    });
 
     // Load saved active project on startup
     const initialProj = projects.find((p) => p.id === activeId);
