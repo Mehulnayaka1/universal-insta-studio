@@ -7,6 +7,7 @@
   <script src="https://cdn.tailwindcss.com/3.4.17"></script>
   <script src="https://cdn.jsdelivr.net/npm/fabric@5.3.0/dist/fabric.min.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/ag-psd@18.1.0/dist/bundle.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js"></script>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Caveat:wght@500;700&family=Cormorant+Garamond:ital,wght@0,500;0,600;0,700;1,500&family=DM+Serif+Display&family=Inter:wght@400;500;600;700&family=Lora:ital,wght@0,400;0,500;0,600;1,400&family=Noto+Serif+Devanagari:wght@600;700&family=Playfair+Display:ital,wght@0,500;0,600;0,700;1,500&family=Space+Grotesk:wght@400;500;600;700&display=swap" rel="stylesheet" />
@@ -674,11 +675,11 @@
     }
     renderPalette();
 
-    // --- Analyze Reference Image (FastAPI /api/analyze OR Client-Side Fallback) ---
+    // --- Analyze Reference Image (FastAPI /api/analyze OR Client-Side Tesseract.js + Spatial Fallback) ---
     async function runClientFallbackAnalyze(dataUrl, targetCount) {
       return new Promise((resolve) => {
         const img = new Image();
-        img.onload = () => {
+        img.onload = async () => {
           const W = img.naturalWidth || 1080, H = img.naturalHeight || 1350;
           const gw = 48, gh = 60, scw = 4, sch = 4;
           const c = document.createElement("canvas");
@@ -686,15 +687,32 @@
           const ctx = c.getContext("2d");
           ctx.drawImage(img, 0, 0, c.width, c.height);
           const sd = ctx.getImageData(0, 0, c.width, c.height).data;
-          let bgR = 247, bgG = 243, bgB = 236;
+
+          // Estimate background color from outer 6px border
+          let bgR = 0, bgG = 0, bgB = 0, bgN = 0;
+          for (let y = 0; y < c.height; y++) for (let x = 0; x < c.width; x++) {
+            if (x < 6 || x >= c.width - 6 || y < 6 || y >= c.height - 6) {
+              const i = (y * c.width + x) * 4;
+              bgR += sd[i]; bgG += sd[i + 1]; bgB += sd[i + 2]; bgN++;
+            }
+          }
+          bgR = Math.round(bgR / Math.max(1, bgN));
+          bgG = Math.round(bgG / Math.max(1, bgN));
+          bgB = Math.round(bgB / Math.max(1, bgN));
+          const toHex = (r, g, b) => "#" + [r, g, b].map((v) => Math.max(0, Math.min(255, v)).toString(16).padStart(2, "0")).join("");
+          const bgHex = toHex(bgR, bgG, bgB);
+          const isDark = (0.299 * bgR + 0.587 * bgG + 0.114 * bgB) / 255 < 0.44;
+          const textHex = isDark ? "#faf7f2" : "#1d1b18";
+
           const cellPhoto = Array.from({ length: gh }, () => Array(gw).fill(false));
           for (let gy = 0; gy < gh; gy++) for (let gx = 0; gx < gw; gx++) {
             let sum = 0, sq = 0, sep = 0, n = 0;
             for (let py = gy*4; py < (gy+1)*4; py++) for (let px = gx*4; px < (gx+1)*4; px++) {
               const i = (py * c.width + px) * 4;
-              const l = (0.299*sd[i] + 0.587*sd[i+1] + 0.114*sd[i+2]) / 255;
+              const r = sd[i], g = sd[i+1], b = sd[i+2];
+              const l = (0.299*r + 0.587*g + 0.114*b) / 255;
               sum += l; sq += l*l;
-              if (sd[i] > 228 && sd[i+1] > 228 && sd[i+2] > 228) sep++;
+              if ((r > 228 && g > 228 && b > 228) || (Math.abs(r-bgR)+Math.abs(g-bgG)+Math.abs(b-bgB) < 34)) sep++;
               n++;
             }
             const m = sum / n, v = Math.max(0, sq / n - m * m);
@@ -715,17 +733,61 @@
                 if (nx>=0 && nx<gw && ny>=0 && ny<gh && !vis[ny][nx] && cellPhoto[ny][nx]) { vis[ny][nx] = true; st.push([nx, ny]); }
               });
             }
-            if (cnt >= 20) boxes.push({ x: (minx/gw)*W, y: (miny/gh)*H, w: ((maxx-minx+1)/gw)*W, h: ((maxy-miny+1)/gh)*H, confidence: 0.8 });
-          }
-          if (targetCount && targetCount > 0) {
-            while (boxes.length > targetCount) {
-              boxes.sort((a, b) => (a.w * a.h) - (b.w * b.h));
-              boxes.shift();
+            const bw = ((maxx-minx+1)/gw)*W, bh = ((maxy-miny+1)/gh)*H;
+            if (cnt >= 20 && bw >= W * 0.06 && bh >= H * 0.06) {
+              boxes.push({ x: (minx/gw)*W, y: (miny/gh)*H, w: bw, h: bh, confidence: 0.8 });
             }
           }
+          if (targetCount && targetCount > 0) {
+            while (boxes.length > targetCount && boxes.length > 1) {
+              boxes.sort((a, b) => (a.w * a.h) - (b.w * b.h));
+              if (boxes[0].w * boxes[0].h < W * H * 0.035) { boxes.shift(); continue; }
+              let bi = 0, bj = 1, bd = 1e9;
+              for (let i = 0; i < boxes.length; i++) for (let j = i+1; j < boxes.length; j++) {
+                const d = Math.hypot((boxes[i].x+boxes[i].w/2)-(boxes[j].x+boxes[j].w/2), (boxes[i].y+boxes[i].h/2)-(boxes[j].y+boxes[j].h/2));
+                if (d < bd) { bd = d; bi = i; bj = j; }
+              }
+              const a = boxes[bi], b = boxes[bj], nx = Math.min(a.x, b.x), ny = Math.min(a.y, b.y);
+              boxes.splice(bj, 1); boxes.splice(bi, 1);
+              boxes.push({ x: nx, y: ny, w: Math.max(a.x+a.w, b.x+b.w)-nx, h: Math.max(a.y+a.h, b.y+b.h)-ny, confidence: 0.72 });
+            }
+            while (boxes.length < targetCount && boxes.length > 0) {
+              boxes.sort((a, b) => (b.w * b.h) - (a.w * a.h));
+              const b = boxes.shift();
+              if (b.w >= b.h) {
+                boxes.push({ ...b, w: b.w/2 - 6, confidence: 0.62 }, { ...b, x: b.x + b.w/2 + 6, w: b.w/2 - 6, confidence: 0.62 });
+              } else {
+                boxes.push({ ...b, h: b.h/2 - 6, confidence: 0.62 }, { ...b, y: b.y + b.h/2 + 6, h: b.h/2 - 6, confidence: 0.62 });
+              }
+            }
+          }
+
           const layers = boxes.map((b, i) => ({ id: `photo_${i+1}`, type: "photo", name: `Photo Frame ${i+1}`, ...b, rotation: 0, hasBorder: true, confidence: b.confidence }));
-          layers.push({ id: "text_1", type: "text", name: "Text: Headline", x: W * 0.1, y: H * 0.08, w: W * 0.8, h: 80, content: "Edit your headline here", fontFamily: "Cormorant Garamond", fontSize: Math.round(W * 0.045), fontWeight: "600", textAlign: "center", color: "#1d1b18", confidence: 0.65 });
-          resolve({ ok: true, engine: "Client-Side Browser Scanner", canvas: { width: W, height: H }, backgroundColor: "#f7f3ec", palette: ["#f7f3ec", "#a61c1c", "#1d1b18"], cleanBgBase64: null, layers });
+          let engineName = "Client-Side Browser Scanner";
+
+          // Browser OCR via Tesseract.js when available
+          if (typeof Tesseract !== "undefined") {
+            try {
+              const res = await Tesseract.recognize(dataUrl, "eng");
+              const lines = (res && res.data && res.data.lines) || [];
+              lines.filter((l) => l.text && l.text.trim().length > 1 && l.confidence > 35).forEach((l, idx) => {
+                const bb = l.bbox;
+                const lh = Math.max(16, bb.y1 - bb.y0);
+                layers.push({
+                  id: `text_${idx+1}`, type: "text", name: `Text: ${l.text.trim().slice(0, 16)}`,
+                  x: bb.x0, y: bb.y0, w: Math.max(40, bb.x1 - bb.x0), h: lh,
+                  content: l.text.trim(), fontFamily: "Cormorant Garamond",
+                  fontSize: Math.max(18, Math.min(96, Math.round(lh * 0.78))),
+                  fontWeight: "600", textAlign: "left", color: textHex, confidence: Math.round(l.confidence) / 100
+                });
+              });
+              engineName = "Client-Side Tesseract.js OCR + Spatial Scanner";
+            } catch (_) {}
+          }
+          if (!layers.some((l) => l.type === "text")) {
+            layers.push({ id: "text_1", type: "text", name: "Text: Headline", x: W * 0.1, y: H * 0.08, w: W * 0.8, h: 80, content: "Edit your headline here", fontFamily: "Cormorant Garamond", fontSize: Math.round(W * 0.045), fontWeight: "600", textAlign: "center", color: textHex, confidence: 0.65 });
+          }
+          resolve({ ok: true, engine: engineName, canvas: { width: W, height: H }, backgroundColor: bgHex, palette: [bgHex, "#a61c1c", textHex], cleanBgBase64: null, layers });
         };
         img.src = dataUrl;
       });

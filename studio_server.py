@@ -2,9 +2,10 @@
 """
 FastAPI Backend + Static Server for Universal Insta Studio & Post Template Creator.
 100% Free & Open-Source (no paid APIs):
-- RapidOCR (PaddleOCR ONNX) for text block detection
-- OpenCV contour & gutter-aware segmentation for photo frames, logos & shapes
-- OpenCV Telea inpainting for background repair
+- RapidOCR (PaddleOCR ONNX) for text block detection + smart paragraph grouping
+- Hybrid OpenCV Vision: 48x60 Gutter-Aware Segmenter + Canny RETR_TREE Rectangle/Tilt Detector
+- OpenCV Shape/Button/Divider Detector
+- OpenCV Telea Inpainting for clean background repair
 - Target frame count re-checker (merges/splits to match user count N)
 - Git Pull & Auto-Reload endpoints (/api/version, /api/git-status, /api/git-pull)
 """
@@ -98,18 +99,89 @@ def encode_png_data_url(bgr_img: np.ndarray) -> str:
     return "data:image/png;base64," + base64.b64encode(buf.getvalue()).decode("utf-8")
 
 
+def group_ocr_lines(raw_items, rgb, bg_rgb, W, H, is_dark):
+    """Group nearby OCR lines into cohesive multi-line text blocks."""
+    default_text_hex = "#faf7f2" if is_dark else "#1d1b18"
+    lines = []
+    for pts, txt, conf in raw_items:
+        xs = [p[0] for p in pts]
+        ys = [p[1] for p in pts]
+        x0, y0, x1, y1 = int(min(xs)), int(min(ys)), int(max(xs)), int(max(ys))
+        bw, bh = max(10, x1 - x0), max(10, y1 - y0)
+        crop = rgb[max(0, y0):min(H, y1), max(0, x0):min(W, x1)]
+        if crop.size > 0:
+            diffs = np.linalg.norm(crop.astype(np.float32) - bg_rgb.astype(np.float32), axis=2)
+            fg_pts = crop[diffs > 35]
+            col_hex = rgb_to_hex(np.median(fg_pts, axis=0)) if len(fg_pts) > 5 else default_text_hex
+        else:
+            col_hex = default_text_hex
+        lines.append({
+            "x0": x0, "y0": y0, "x1": x1, "y1": y1,
+            "w": bw, "h": bh, "txt": txt.strip(), "conf": float(conf), "color": col_hex
+        })
+
+    lines.sort(key=lambda l: (l["y0"], l["x0"]))
+    groups = []
+    for ln in lines:
+        placed = False
+        for g in groups:
+            last = g[-1]
+            v_gap = ln["y0"] - last["y1"]
+            same_size = abs(ln["h"] - last["h"]) < max(12, last["h"] * 0.45)
+            similar_x = (
+                abs(ln["x0"] - last["x0"]) < W * 0.14
+                or abs(((ln["x0"] + ln["x1"]) / 2) - ((last["x0"] + last["x1"]) / 2)) < W * 0.12
+            )
+            if -8 <= v_gap <= last["h"] * 0.85 and same_size and similar_x:
+                g.append(ln)
+                placed = True
+                break
+        if not placed:
+            groups.append([ln])
+
+    text_layers = []
+    for g in groups:
+        x0 = min(l["x0"] for l in g)
+        y0 = min(l["y0"] for l in g)
+        x1 = max(l["x1"] for l in g)
+        y1 = max(l["y1"] for l in g)
+        avg_h = sum(l["h"] for l in g) / len(g)
+        content = "\n".join(l["txt"] for l in g)
+        avg_conf = sum(l["conf"] for l in g) / len(g)
+        font_size = max(18, min(110, int(avg_h * 0.78)))
+        is_centered = abs(((x0 + x1) / 2) - W / 2) < W * 0.12
+        text_layers.append({
+            "id": f"text_{len(text_layers)+1}",
+            "type": "text",
+            "name": f"Text: {content[:18]}",
+            "x": x0, "y": y0, "w": max(20, x1 - x0), "h": max(20, y1 - y0),
+            "rotation": 0,
+            "opacity": 1.0,
+            "content": content,
+            "fontFamily": "Cormorant Garamond" if not is_dark else "Playfair Display",
+            "fontSize": font_size,
+            "fontWeight": "700" if font_size > 40 else "500",
+            "textAlign": "center" if is_centered else "left",
+            "lineHeight": 1.3,
+            "letterSpacing": 0,
+            "color": g[0]["color"],
+            "confidence": round(avg_conf, 2),
+        })
+    return text_layers
+
+
 def adjust_frame_count(boxes, target_n: Optional[int], w: int, h: int):
     """Merge closest/smallest boxes or split widest boxes to match target_n."""
     if not target_n or target_n < 1:
         return boxes
     boxes = [dict(b) for b in boxes]
-    # If too many, merge closest pairs or drop tiniest noise
-    while len(boxes) > target_n:
-        if len(boxes) <= 1:
-            break
-        # Find pair with minimum center-to-center distance (weighted by area)
-        best_pair = None
-        best_dist = 1e18
+    while len(boxes) > target_n and len(boxes) > 1:
+        smallest_idx = min(range(len(boxes)), key=lambda k: boxes[k]["w"] * boxes[k]["h"])
+        smallest_area = boxes[smallest_idx]["w"] * boxes[smallest_idx]["h"]
+        if smallest_area < (w * h) * 0.035:
+            boxes.pop(smallest_idx)
+            continue
+        best_pair, best_dist = None, 1e18
         for i in range(len(boxes)):
             for j in range(i + 1, len(boxes)):
                 ci_x = boxes[i]["x"] + boxes[i]["w"] / 2
@@ -118,25 +190,14 @@ def adjust_frame_count(boxes, target_n: Optional[int], w: int, h: int):
                 cj_y = boxes[j]["y"] + boxes[j]["h"] / 2
                 dist = ((ci_x - cj_x) ** 2 + (ci_y - cj_y) ** 2) ** 0.5
                 if dist < best_dist:
-                    best_dist = dist
-                    best_pair = (i, j)
-        # Compare smallest box area vs closest merge distance
-        smallest_idx = min(range(len(boxes)), key=lambda k: boxes[k]["w"] * boxes[k]["h"])
-        smallest_area = boxes[smallest_idx]["w"] * boxes[smallest_idx]["h"]
-        if smallest_area < (w * h) * 0.035:
-            boxes.pop(smallest_idx)
-        elif best_pair:
+                    best_dist, best_pair = dist, (i, j)
+        if best_pair:
             i, j = best_pair
             a, b = boxes[i], boxes[j]
-            nx = min(a["x"], b["x"])
-            ny = min(a["y"], b["y"])
-            nx2 = max(a["x"] + a["w"], b["x"] + b["w"])
-            ny2 = max(a["y"] + a["h"], b["y"] + b["h"])
+            nx, ny = min(a["x"], b["x"]), min(a["y"], b["y"])
+            nx2, ny2 = max(a["x"] + a["w"], b["x"] + b["w"]), max(a["y"] + a["h"], b["y"] + b["h"])
             merged = {
-                "x": nx,
-                "y": ny,
-                "w": nx2 - nx,
-                "h": ny2 - ny,
+                "x": nx, "y": ny, "w": nx2 - nx, "h": ny2 - ny,
                 "confidence": round(min(a["confidence"], b["confidence"]), 2),
                 "hasBorder": a.get("hasBorder", False) or b.get("hasBorder", False),
                 "tilt": 0,
@@ -145,7 +206,6 @@ def adjust_frame_count(boxes, target_n: Optional[int], w: int, h: int):
                 boxes.pop(idx)
             boxes.append(merged)
 
-    # If too few, split largest box along its longer axis
     while len(boxes) < target_n and boxes:
         idx = max(range(len(boxes)), key=lambda k: boxes[k]["w"] * boxes[k]["h"])
         b = boxes.pop(idx)
@@ -195,73 +255,49 @@ def api_analyze(req: AnalyzeRequest):
     H, W = bgr.shape[:2]
     rgb = cv2.cvtColor(bgr, cv2.COLOR_BGR2RGB)
 
-    # 1. Estimate background color from outer 8px border
+    # 1. Background estimation & k-means palette
     border_px = np.concatenate([
-        rgb[:8, :].reshape(-1, 3),
-        rgb[-8:, :].reshape(-1, 3),
-        rgb[:, :8].reshape(-1, 3),
-        rgb[:, -8:].reshape(-1, 3),
+        rgb[:8, :].reshape(-1, 3), rgb[-8:, :].reshape(-1, 3),
+        rgb[:, :8].reshape(-1, 3), rgb[:, -8:].reshape(-1, 3),
     ], axis=0)
     bg_rgb = np.median(border_px, axis=0)
     bg_hex = rgb_to_hex(bg_rgb)
     bg_lum = (0.299 * bg_rgb[0] + 0.587 * bg_rgb[1] + 0.114 * bg_rgb[2]) / 255.0
     is_dark = bg_lum < 0.44
-    default_text_hex = "#faf7f2" if is_dark else "#1d1b18"
 
-    # Extract top palette colors via k-means (k=5) on downsampled image
     small = cv2.resize(rgb, (96, 96)).reshape(-1, 3).astype(np.float32)
     criteria = (cv2.TERM_CRITERIA_EPS + cv2.TERM_CRITERIA_MAX_ITER, 12, 1.0)
     _, _, centers = cv2.kmeans(small, 5, None, criteria, 3, cv2.KMEANS_PP_CENTERS)
     palette = [rgb_to_hex(c) for c in centers]
 
-    # 2. OCR Text Detection (RapidOCR / PaddleOCR ONNX)
+    # 2. OCR Text Detection (RapidOCR / PaddleOCR ONNX) + Paragraph Grouping
     text_layers = []
     inpaint_mask = np.zeros((H, W), dtype=np.uint8)
     ocr = get_ocr()
     if ocr is not None:
         result, _ = ocr(rgb)
         if result:
-            for item in result:
-                pts, txt, conf = item
-                xs = [p[0] for p in pts]
-                ys = [p[1] for p in pts]
-                x0, y0, x1, y1 = int(min(xs)), int(min(ys)), int(max(xs)), int(max(ys))
-                bw, bh = max(10, x1 - x0), max(10, y1 - y0)
-                # Sample foreground color inside text box
-                crop = rgb[max(0, y0):min(H, y1), max(0, x0):min(W, x1)]
-                if crop.size > 0:
-                    diffs = np.linalg.norm(crop.astype(np.float32) - bg_rgb.astype(np.float32), axis=2)
-                    fg_pts = crop[diffs > 35]
-                    col_hex = rgb_to_hex(np.median(fg_pts, axis=0)) if len(fg_pts) > 5 else default_text_hex
-                else:
-                    col_hex = default_text_hex
+            text_layers = group_ocr_lines(result, rgb, bg_rgb, W, H, is_dark)
+            for tl in text_layers:
+                cv2.rectangle(
+                    inpaint_mask,
+                    (max(0, tl["x"] - 4), max(0, tl["y"] - 4)),
+                    (min(W, tl["x"] + tl["w"] + 4), min(H, tl["y"] + tl["h"] + 4)),
+                    255, -1,
+                )
 
-                font_size = max(18, min(96, int(bh * 0.78)))
-                text_layers.append({
-                    "id": f"text_{len(text_layers)+1}",
-                    "type": "text",
-                    "name": f"Text: {txt[:18]}",
-                    "x": x0, "y": y0, "w": bw, "h": bh,
-                    "rotation": 0,
-                    "opacity": 1.0,
-                    "content": txt,
-                    "fontFamily": "Cormorant Garamond" if not is_dark else "Playfair Display",
-                    "fontSize": font_size,
-                    "fontWeight": "700" if font_size > 38 else "500",
-                    "textAlign": "center" if abs((x0 + bw / 2) - W / 2) < W * 0.12 else "left",
-                    "lineHeight": 1.3,
-                    "letterSpacing": 0,
-                    "color": col_hex,
-                    "confidence": round(float(conf), 2),
-                })
-                cv2.rectangle(inpaint_mask, (max(0, x0 - 4), max(0, y0 - 4)), (min(W, x1 + 4), min(H, y1 + 4)), 255, -1)
-
-    # 3. Photo Frame & Shape Detection (OpenCV gutter-aware segmentation)
-    # Mask out OCR text regions first so text isn't misclassified as a photo frame!
-    grid_rgb = rgb.copy()
+    # Mask out OCR text before detecting photo frames & shapes
+    grid_bgr = bgr.copy()
     for tl in text_layers:
-        cv2.rectangle(grid_rgb, (tl["x"], tl["y"]), (tl["x"] + tl["w"], tl["y"] + tl["h"]), tuple(int(v) for v in bg_rgb), -1)
+        cv2.rectangle(
+            grid_bgr,
+            (max(0, tl["x"] - 2), max(0, tl["y"] - 2)),
+            (min(W, tl["x"] + tl["w"] + 2), min(H, tl["y"] + tl["h"] + 2)),
+            tuple(int(v) for v in bg_rgb[::-1]), -1,
+        )
+    grid_rgb = cv2.cvtColor(grid_bgr, cv2.COLOR_BGR2RGB)
 
+    # 3A. Signal A: 48x60 Gutter-Aware Photo Variance Segmenter
     gw, gh = 48, 60
     rs = cv2.resize(grid_rgb, (gw * 4, gh * 4))
     hsv = cv2.cvtColor(rs, cv2.COLOR_RGB2HSV)
@@ -286,16 +322,54 @@ def api_analyze(req: AnalyzeRequest):
         cx, cy, cw_c, ch_c, area = stats[lbl]
         if area < 20:
             continue
-        x0 = int((cx / gw) * W)
-        y0 = int((cy / gh) * H)
         bw = int((cw_c / gw) * W)
         bh = int((ch_c / gh) * H)
+        if bw < W * 0.06 or bh < H * 0.06:
+            continue
         photo_boxes.append({
-            "x": x0, "y": y0, "w": bw, "h": bh,
+            "x": int((cx / gw) * W),
+            "y": int((cy / gh) * H),
+            "w": bw,
+            "h": bh,
             "confidence": 0.92 if area > 45 else 0.65,
             "hasBorder": True,
             "tilt": 0,
         })
+
+    # 3B. Signal B: OpenCV Canny RETR_TREE Rectangle/Tilt Detector (catches crisp bordered frames & tilted cards)
+    gray = cv2.cvtColor(grid_bgr, cv2.COLOR_BGR2GRAY)
+    edges = cv2.Canny(cv2.GaussianBlur(gray, (5, 5), 0), 35, 115)
+    contours, _ = cv2.findContours(edges, cv2.RETR_TREE, cv2.CHAIN_APPROX_SIMPLE)
+    for cnt in contours:
+        area = cv2.contourArea(cnt)
+        if area < (W * H) * 0.03 or area > (W * H) * 0.85:
+            continue
+        rect = cv2.minAreaRect(cnt)
+        (rcx, rcy), (rw, rh), angle = rect
+        if rw < 40 or rh < 40:
+            continue
+        if rw < rh and abs(angle) > 45:
+            rw, rh = rh, rw
+            angle = angle + 90 if angle < 0 else angle - 90
+        if abs(angle) > 28 or (area / max(1.0, rw * rh)) < 0.72:
+            continue
+        bx, by, bw, bh = max(0, int(rcx - rw / 2)), max(0, int(rcy - rh / 2)), int(rw), int(rh)
+        # Only add if it doesn't heavily overlap an existing box (or refine tilt if it matches one!)
+        matched = False
+        for pb in photo_boxes:
+            ix = max(0, min(bx + bw, pb["x"] + pb["w"]) - max(bx, pb["x"]))
+            iy = max(0, min(by + bh, pb["y"] + pb["h"]) - max(by, pb["y"]))
+            inter = ix * iy
+            if inter / max(1, min(bw * bh, pb["w"] * pb["h"])) > 0.55:
+                if abs(angle) > 0.8 and pb.get("tilt", 0) == 0:
+                    pb["tilt"] = round(float(angle), 1)
+                matched = True
+                break
+        if not matched:
+            photo_boxes.append({
+                "x": bx, "y": by, "w": bw, "h": bh,
+                "confidence": 0.84, "hasBorder": True, "tilt": round(float(angle), 1),
+            })
 
     photo_boxes = adjust_frame_count(photo_boxes, req.targetFrameCount, W, H)
 
@@ -312,15 +386,21 @@ def api_analyze(req: AnalyzeRequest):
             "borderColor": "#ffffff",
             "confidence": float(b.get("confidence", 0.85)),
         })
-        cv2.rectangle(inpaint_mask, (max(0, int(b["x"]) - 4), max(0, int(b["y"]) - 4)), (min(W, int(b["x"] + b["w"]) + 4), min(H, int(b["y"] + b["h"]) + 4)), 255, -1)
+        cv2.rectangle(
+            inpaint_mask,
+            (max(0, int(b["x"]) - 4), max(0, int(b["y"]) - 4)),
+            (min(W, int(b["x"] + b["w"]) + 4), min(H, int(b["y"] + b["h"]) + 4)),
+            255, -1,
+        )
 
     # 4. Background Repair (OpenCV Telea Inpainting)
     clean_bgr = cv2.inpaint(bgr, inpaint_mask, 5, cv2.INPAINT_TELEA)
     clean_bg_url = encode_png_data_url(clean_bgr)
 
+    engine_label = "FastAPI + RapidOCR + Hybrid OpenCV" if ocr is not None else "FastAPI + Hybrid OpenCV (Install rapidocr-onnxruntime for OCR)"
     return {
         "ok": True,
-        "engine": "FastAPI + RapidOCR + OpenCV Telea",
+        "engine": engine_label,
         "canvas": {"width": W, "height": H},
         "backgroundColor": bg_hex,
         "isDark": bool(is_dark),
