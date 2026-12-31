@@ -2749,6 +2749,62 @@ What's your favourite Sakha memory? Drop it in the comments 👇
         <button id="btnCloseTemplatesModal" type="button" class="px-2.5 py-1 rounded-lg border border-stone-200 text-xs text-stone-600 hover:bg-stone-100">Close</button>
       </div>
       <div class="p-5 overflow-y-auto space-y-5">
+        <!-- Custom Template from Reference Image -->
+        <div class="rounded-xl border border-[#a61c1c]/30 bg-[#faf6ee]/70 p-4 space-y-3">
+          <div class="flex items-center justify-between gap-2">
+            <div>
+              <h3 class="text-xs font-bold uppercase tracking-wide text-[#a61c1c]">✨ Custom Template from Reference Image</h3>
+              <p class="text-[11px] text-stone-600">Upload any post image — auto-detects colors, font, elements &amp; frames, then add your photos.</p>
+            </div>
+          </div>
+
+          <label id="tplRefDropzone" class="flex items-center justify-center gap-3 w-full p-3 rounded-xl border-2 border-dashed border-stone-300 bg-white hover:border-[#a61c1c]/60 cursor-pointer transition">
+            <img id="tplRefThumb" class="hidden h-16 w-14 object-cover rounded-lg border border-stone-200" />
+            <div class="text-center sm:text-left">
+              <div class="text-xs font-semibold text-stone-800" id="tplRefPromptText">Upload or Drop Reference Image</div>
+              <div class="text-[10px] text-stone-500">Detects layout, frames (1–6), font, palette &amp; aspect ratio</div>
+            </div>
+            <input id="inputTplRefImg" type="file" accept="image/*" class="hidden" />
+          </label>
+
+          <div id="tplRefDetectedBox" class="hidden space-y-3 pt-1">
+            <div class="flex flex-wrap items-center justify-between gap-2 bg-white rounded-lg border border-stone-200 p-2.5 text-[11px]">
+              <div class="flex items-center gap-2">
+                <span id="tplDnaBg" class="w-4 h-4 rounded-full border border-stone-300"></span>
+                <span id="tplDnaAcc" class="w-4 h-4 rounded-full border border-stone-300"></span>
+                <span id="tplDnaTxt" class="w-4 h-4 rounded-full border border-stone-300"></span>
+                <strong id="tplDnaSummary" class="text-stone-900">3 Frames • Cormorant • Warm</strong>
+              </div>
+              <label class="inline-flex items-center gap-1.5 text-[11px] text-stone-700 cursor-pointer">
+                <input id="chkTplUseRefRatio" type="checkbox" class="rounded border-stone-300 text-[#a61c1c]" checked />
+                Use Ref Ratio (<span id="tplDnaRatio">4:5</span>)
+              </label>
+            </div>
+
+            <!-- Add Images to Detected Frames -->
+            <div class="space-y-1.5">
+              <div class="flex items-center justify-between">
+                <span class="text-[11px] font-semibold text-stone-700">Add Your Photos to Detected Frames:</span>
+                <label class="text-[11px] font-semibold text-[#a61c1c] hover:underline cursor-pointer">
+                  + Select Multiple Photos
+                  <input id="inputTplMultiPhotos" type="file" accept="image/*" multiple class="hidden" />
+                </label>
+              </div>
+              <div id="tplRefFramesGrid" class="grid grid-cols-3 sm:grid-cols-6 gap-2"></div>
+            </div>
+
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
+              <input id="inputTplRefName" type="text" placeholder="Template Name (e.g. 3-Polaroid Story)" class="rounded-lg border border-stone-300 bg-white px-2.5 py-1.5 text-xs" />
+              <input id="inputTplRefBody" type="text" placeholder="Optional Post Quote / Headline..." class="rounded-lg border border-stone-300 bg-white px-2.5 py-1.5 text-xs" />
+            </div>
+
+            <div class="flex gap-2">
+              <button id="btnTplSaveAndUse" type="button" class="flex-1 py-2 px-3 rounded-lg bg-[#a61c1c] hover:bg-[#8c1616] text-white text-xs font-semibold transition">💾 Save Template &amp; Create Post</button>
+              <button id="btnTplExportJson" type="button" class="py-2 px-3 rounded-lg border border-stone-300 bg-white hover:bg-stone-50 text-stone-800 text-xs font-medium transition">Export .json</button>
+            </div>
+          </div>
+        </div>
+
         <div>
           <h3 class="text-xs font-semibold uppercase tracking-wide text-stone-500 mb-2.5">Starter Templates</h3>
           <div id="starterTemplatesGrid" class="grid grid-cols-1 sm:grid-cols-2 gap-3"></div>
@@ -2822,6 +2878,9 @@ What's your favourite Sakha memory? Drop it in the comments 👇
       state.textColor = proj.textColor || "#1d1b18";
       state.mutedColor = proj.mutedColor || "#6e655b";
       state.isDarkTheme = Boolean(proj.isDarkTheme);
+      if (proj.canvasWidth && proj.canvasHeight && typeof setCanvasRatio === "function") {
+        setCanvasRatio(proj.canvasWidth, proj.canvasHeight, proj.ratioKey || "custom");
+      }
       document.getElementById("igAccountHandle").textContent = proj.handle || "sakhafellowship";
       document.getElementById("igAccountLocation").textContent = proj.location || "Vadodara, Gujarat";
       if (typeof proj.caption === "string") {
@@ -3883,6 +3942,190 @@ What's your favourite Sakha memory? Drop it in the comments 👇
       } catch (_) {}
     });
     aiObs.observe(imgEl, { attributes: true, attributeFilter: ["src"] });
+  })();
+  </script>
+  <script id="customRefTemplateScript">
+  (function () {
+    let tplStyle = null;
+    let tplFramePhotos = []; // array of dataUrls or null
+    const PRESETS = ["cover", "sessions", "unsung", "village", "meetups"];
+
+    function getDetectedCount(st) {
+      if (!st) return 1;
+      if (st.layout === "ai-blueprint" && st.blueprint && st.blueprint.photoBoxes) return Math.max(1, st.blueprint.photoBoxes.length);
+      if (st.layout === "collage-4-grid") return 4;
+      if (st.layout === "collage-3-polaroid") return 3;
+      if (st.layout === "collage-2-split") return 2;
+      return 1;
+    }
+
+    function renderTplFrameSlots() {
+      const grid = document.getElementById("tplRefFramesGrid");
+      if (!grid || !tplStyle) return;
+      const count = getDetectedCount(tplStyle);
+      while (tplFramePhotos.length < count) tplFramePhotos.push(null);
+      grid.innerHTML = "";
+
+      for (let i = 0; i < count; i++) {
+        const src = tplFramePhotos[i] || ASSETS[PRESETS[i % PRESETS.length]];
+        const slot = document.createElement("label");
+        slot.className = "relative aspect-square rounded-lg overflow-hidden border-2 border-dashed border-stone-300 hover:border-[#a61c1c] cursor-pointer bg-white group";
+        slot.innerHTML = `
+          <img src="${src}" class="w-full h-full object-cover" />
+          <div class="absolute inset-x-0 bottom-0 bg-black/60 text-white text-[10px] text-center py-0.5 font-medium">Frame ${i + 1}</div>
+          <input type="file" accept="image/*" class="hidden" />`;
+        slot.querySelector("input").addEventListener("change", (e) => {
+          const file = e.target.files && e.target.files[0];
+          if (!file) return;
+          const r = new FileReader();
+          r.onload = (ev) => { tplFramePhotos[i] = ev.target.result; renderTplFrameSlots(); };
+          r.readAsDataURL(file);
+        });
+        grid.appendChild(slot);
+      }
+    }
+
+    function handleTplRefFile(file) {
+      if (!file || !file.type.startsWith("image/")) return;
+      const reader = new FileReader();
+      reader.onload = (ev) => {
+        const thumb = document.getElementById("tplRefThumb");
+        thumb.src = ev.target.result;
+        thumb.classList.remove("hidden");
+        document.getElementById("tplRefPromptText").textContent = "Reference Loaded — Click to Replace";
+
+        const img = new Image();
+        img.onload = () => {
+          tplStyle = analyzeReferenceImage(img);
+          const count = getDetectedCount(tplStyle);
+          tplFramePhotos = Array(count).fill(null);
+          document.getElementById("tplRefDetectedBox").classList.remove("hidden");
+          document.getElementById("tplDnaBg").style.background = tplStyle.paperHex;
+          document.getElementById("tplDnaAcc").style.background = tplStyle.accentHex;
+          document.getElementById("tplDnaTxt").style.background = tplStyle.textHex;
+          document.getElementById("tplDnaSummary").textContent = `${count} Frame${count > 1 ? "s" : ""} • ${tplStyle.fontLabel} • ${tplStyle.elementLabel || "Clean"}`;
+          document.getElementById("tplDnaRatio").textContent = tplStyle.refRatioLabel;
+          document.getElementById("inputTplRefName").value = `${tplStyle.mood} (${count}F)`;
+          renderTplFrameSlots();
+        };
+        img.src = ev.target.result;
+      };
+      reader.readAsDataURL(file);
+    }
+
+    document.getElementById("inputTplRefImg").addEventListener("change", (e) => {
+      if (e.target.files && e.target.files[0]) handleTplRefFile(e.target.files[0]);
+      e.target.value = "";
+    });
+
+    const dz = document.getElementById("tplRefDropzone");
+    dz.addEventListener("dragover", (e) => { e.preventDefault(); dz.classList.add("border-[#a61c1c]"); });
+    dz.addEventListener("dragleave", () => dz.classList.remove("border-[#a61c1c]"));
+    dz.addEventListener("drop", (e) => {
+      e.preventDefault();
+      dz.classList.remove("border-[#a61c1c]");
+      if (e.dataTransfer && e.dataTransfer.files && e.dataTransfer.files[0]) handleTplRefFile(e.dataTransfer.files[0]);
+    });
+
+    document.getElementById("inputTplMultiPhotos").addEventListener("change", (e) => {
+      const files = Array.from(e.target.files || []).filter((f) => f.type.startsWith("image/"));
+      if (!files.length || !tplStyle) return;
+      const count = getDetectedCount(tplStyle);
+      files.slice(0, count).forEach((file, idx) => {
+        const r = new FileReader();
+        r.onload = (ev) => { tplFramePhotos[idx] = ev.target.result; renderTplFrameSlots(); };
+        r.readAsDataURL(file);
+      });
+      e.target.value = "";
+    });
+
+    function buildTemplateObj() {
+      if (!tplStyle) return null;
+      const count = getDetectedCount(tplStyle);
+      const name = document.getElementById("inputTplRefName").value.trim() || tplStyle.mood || "Custom Ref Template";
+      const body = document.getElementById("inputTplRefBody").value.trim() || "Write your story, quote, or reflection here...";
+      const useRatio = document.getElementById("chkTplUseRefRatio").checked;
+
+      const frames = [];
+      for (let i = 0; i < count; i++) {
+        frames.push({
+          photoKey: PRESETS[i % PRESETS.length],
+          customPhoto: tplFramePhotos[i] || null,
+          zoom: 1.0, posX: 50, posY: 50, rotate: 0
+        });
+      }
+
+      const ratioKey = tplStyle.refRatioLabel.startsWith("1:1") ? "1:1"
+        : tplStyle.refRatioLabel.startsWith("4:5") ? "4:5"
+        : tplStyle.refRatioLabel.startsWith("9:16") ? "9:16"
+        : tplStyle.refRatioLabel.startsWith("16:9") ? "16:9" : "custom";
+
+      return {
+        id: "tpl_custom_" + Date.now(),
+        name,
+        handle: document.getElementById("igAccountHandle").textContent.trim() || "sakhafellowship",
+        location: document.getElementById("igAccountLocation").textContent.trim() || "Vadodara, Gujarat",
+        paperColor: tplStyle.paperHex,
+        accentColor: tplStyle.accentHex,
+        textColor: tplStyle.textHex,
+        mutedColor: tplStyle.mutedHex,
+        isDarkTheme: tplStyle.isDark,
+        canvasWidth: useRatio ? tplStyle.targetW : 1080,
+        canvasHeight: useRatio ? tplStyle.targetH : 1350,
+        ratioKey: useRatio ? ratioKey : "4:5",
+        slides: [{
+          id: Date.now(),
+          label: "Slide 1",
+          layout: tplStyle.layout,
+          blueprint: tplStyle.blueprint ? JSON.parse(JSON.stringify(tplStyle.blueprint)) : null,
+          tag: "New Post",
+          showTag: !tplStyle.layout.startsWith("collage-"),
+          body,
+          footer: "@" + (document.getElementById("igAccountHandle").textContent.trim() || "sakhafellowship"),
+          font: tplStyle.font || "lora",
+          fontSize: 40,
+          photoKey: frames[0].photoKey,
+          customPhoto: frames[0].customPhoto,
+          frames,
+          zoom: 1.0, posX: 50, posY: 50,
+          showPoppy: tplStyle.showPoppy,
+          poppyKey: tplStyle.poppyKey || "poppy1",
+          textAlign: tplStyle.textAlign || "auto"
+        }]
+      };
+    }
+
+    document.getElementById("btnTplSaveAndUse").addEventListener("click", () => {
+      const tpl = buildTemplateObj();
+      if (!tpl) { showToast("Upload a reference image first"); return; }
+      const list = JSON.parse(localStorage.getItem("uis_templates_v1") || "[]");
+      list.unshift(tpl);
+      localStorage.setItem("uis_templates_v1", JSON.stringify(list));
+
+      // Create new post & load it immediately
+      const projs = JSON.parse(localStorage.getItem("uis_projects_v1") || "[]");
+      const newProj = JSON.parse(JSON.stringify(tpl));
+      newProj.id = "proj_" + Date.now();
+      newProj.updatedAt = Date.now();
+      projs.unshift(newProj);
+      localStorage.setItem("uis_projects_v1", JSON.stringify(projs));
+      localStorage.setItem("uis_active_project_v1", newProj.id);
+      location.reload();
+    });
+
+    document.getElementById("btnTplExportJson").addEventListener("click", () => {
+      const tpl = buildTemplateObj();
+      if (!tpl) { showToast("Upload a reference image first"); return; }
+      const payload = { format: "universal-insta-studio-template-v1", exportedAt: new Date().toISOString(), template: tpl };
+      const blob = new Blob([JSON.stringify(payload, null, 2)], { type: "application/json" });
+      const a = document.createElement("a");
+      const slug = tpl.name.toLowerCase().replace(/[^a-z0-9]+/g, "-");
+      a.download = `${slug}.json`;
+      a.href = URL.createObjectURL(blob);
+      a.click();
+      setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+      showToast(`Exported ${slug}.json!`);
+    });
   })();
   </script>
 </body>
