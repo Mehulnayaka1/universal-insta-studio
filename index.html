@@ -51,7 +51,7 @@
           <button id="btnViewSingle" type="button" class="px-2.5 py-1 text-xs font-medium rounded-md bg-white text-stone-900 shadow-sm transition">IG Preview</button>
           <button id="btnViewGrid" type="button" class="px-2.5 py-1 text-xs font-medium rounded-md text-stone-600 hover:text-stone-900 transition"><span id="btnViewGridLabel">All 6 Slides</span></button>
         </div>
-        <a href="creator.html" class="px-2.5 py-1.5 text-xs font-semibold rounded-lg border border-stone-300 bg-stone-900 hover:bg-stone-800 text-white transition flex items-center gap-1">🧩 Post Template Creator</a>
+        <button id="btnOpenLayerStudio" type="button" class="px-2.5 py-1.5 text-xs font-semibold rounded-lg border border-stone-300 bg-stone-900 hover:bg-stone-800 text-white transition flex items-center gap-1">🧩 Layer Studio (Scan &amp; PSD)</button>
         <button id="btnOpenStyleMatch" type="button" class="px-2.5 py-1.5 text-xs font-medium rounded-lg border border-[#a61c1c]/30 bg-[#faf6ee] hover:bg-[#f3eadb] text-[#a61c1c] transition flex items-center gap-1">
           <span>✨ Match Ref</span>
         </button>
@@ -3636,20 +3636,18 @@ What's your favourite Sakha memory? Drop it in the comments 👇
 
     btnPull.addEventListener("click", async () => {
       btnPull.disabled = true;
-      btnPull.textContent = "Pulling...";
+      btnPull.textContent = "Updating...";
       try {
-        const res = await fetch("/api/git-pull", { method: "POST" });
+        const res = await fetch("/api/self-update", { method: "POST" });
         const data = await res.json();
-        if (data.ok && data.updated) {
-          showToast(`Updated to ${data.commit}! Reloading...`);
-          setTimeout(() => location.reload(), 600);
-        } else if (data.ok) {
-          showToast(`Already up to date (${data.commit})`);
+        if (data.ok) {
+          showToast("Server updated! Reloading in 4s...");
+          setTimeout(() => location.reload(), 4500);
         } else {
-          showToast("Git pull failed — check local server");
+          showToast("Update failed — check server logs");
         }
       } catch (_) {
-        showToast("Git sync server unavailable");
+        showToast("Sync server unavailable");
       } finally {
         btnPull.disabled = false;
         btnPull.textContent = "Pull & Reload";
@@ -4207,6 +4205,54 @@ What's your favourite Sakha memory? Drop it in the comments 👇
       a.click();
       setTimeout(() => URL.revokeObjectURL(a.href), 1000);
       showToast(`Exported ${slug}.json!`);
+    });
+  })();
+  </script>
+
+  <!-- Integrated Layer Studio Overlay (Cohesive Scan + Canvix Templates + PSD Editor) -->
+  <div id="layerStudioOverlay" class="hidden fixed inset-0 z-50 bg-slate-950 flex flex-col">
+    <div class="h-11 bg-white border-b border-stone-200 px-4 flex items-center justify-between shrink-0">
+      <div class="flex items-center gap-3">
+        <button id="btnCloseLayerStudio" type="button" class="px-3 py-1 rounded-lg bg-stone-900 hover:bg-stone-800 text-white text-xs font-semibold transition">← Back to IG Preview</button>
+        <span class="text-xs font-medium text-stone-600 hidden sm:inline">Layer Studio · RapidOCR + LaMa ONNX + 366 Templates + Layered PSD</span>
+      </div>
+      <span class="text-[11px] text-stone-500">Click <strong class="text-[#a61c1c]">Apply to IG Slide</strong> inside the editor to send your design to the active slide</span>
+    </div>
+    <iframe id="layerStudioFrame" data-src="/editor" class="w-full flex-1 border-0"></iframe>
+  </div>
+  <script>
+  (function () {
+    const overlay = document.getElementById("layerStudioOverlay");
+    const frame = document.getElementById("layerStudioFrame");
+    const btnOpen = document.getElementById("btnOpenLayerStudio");
+    const btnClose = document.getElementById("btnCloseLayerStudio");
+    if (!overlay || !frame || !btnOpen || !btnClose) return;
+
+    btnOpen.addEventListener("click", () => {
+      if (!frame.getAttribute("src")) {
+        frame.setAttribute("src", frame.getAttribute("data-src") || "/editor");
+      }
+      overlay.classList.remove("hidden");
+    });
+
+    btnClose.addEventListener("click", () => {
+      overlay.classList.add("hidden");
+    });
+
+    window.addEventListener("message", (event) => {
+      if (!event.data || event.data.type !== "sakha-apply-layer-studio" || !event.data.dataUrl) return;
+      try {
+        if (typeof slides !== "undefined" && typeof currentSlide !== "undefined" && slides[currentSlide]) {
+          slides[currentSlide].photoDataUrl = event.data.dataUrl;
+          slides[currentSlide].layout = "full-photo";
+          if (typeof renderAll === "function") renderAll();
+          if (typeof saveProjectsToStorage === "function") saveProjectsToStorage();
+        }
+        overlay.classList.add("hidden");
+        if (typeof showToast === "function") showToast("Applied Layer Studio design to active IG slide!");
+      } catch (err) {
+        console.error(err);
+      }
     });
   })();
   </script>

@@ -191,19 +191,17 @@ def api_delete_template(tpl_id: str):
     return {"ok": True, "id": safe_id}
 
 
-@app.get("/sakha")
-def serve_sakha_classic():
+@app.get("/")
+def serve_root():
     return FileResponse(ROOT / "index.html")
 
 
-@app.get("/")
-def serve_root():
+@app.get("/editor")
+def serve_layer_editor():
     dist_index = DIST_DIR / "index.html"
     if dist_index.exists():
         return FileResponse(dist_index)
-    if (ROOT / "creator.html").exists():
-        return FileResponse(ROOT / "creator.html")
-    return FileResponse(ROOT / "index.html")
+    return FileResponse(ROOT / "creator.html")
 
 
 @app.get("/{filename:path}")

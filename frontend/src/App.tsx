@@ -279,13 +279,20 @@ export default function App() {
             <Smartphone className="w-3.5 h-3.5" /> <span className="hidden sm:inline">Insta Preview</span>
           </button>
 
-          <a
-            href="/sakha"
-            title="Open Classic Sakha Carousel Studio"
-            className="hidden md:flex items-center gap-1 bg-amber-600/20 hover:bg-amber-600/30 text-amber-300 border border-amber-500/30 text-xs px-2.5 py-1.5 rounded-md"
-          >
-            Classic Sakha
-          </a>
+          {typeof window !== 'undefined' && window.self !== window.top && (
+            <button
+              onClick={() => {
+                const dataUrl = stageRef.current?.toDataURL({ pixelRatio: 1 })
+                if (dataUrl) {
+                  window.parent.postMessage({ type: 'sakha-apply-layer-studio', dataUrl }, '*')
+                }
+              }}
+              title="Send this design to your active IG Preview slide"
+              className="flex items-center gap-1 bg-[#a61c1c] hover:bg-[#8c1616] text-white text-xs font-semibold px-3 py-1.5 rounded-md shadow-sm"
+            >
+              Apply to IG Slide
+            </button>
+          )}
 
           <button
             onClick={handleSelfUpdate}
