@@ -191,6 +191,29 @@ def api_delete_template(tpl_id: str):
     return {"ok": True, "id": safe_id}
 
 
+ARCHIVED_FILE = ROOT / "library" / "archived_templates.json"
+
+
+@app.get("/api/templates/archived")
+def api_get_archived():
+    if ARCHIVED_FILE.exists():
+        try:
+            return {"ok": True, "ids": json.loads(ARCHIVED_FILE.read_text(encoding="utf-8"))}
+        except Exception:
+            pass
+    return {"ok": True, "ids": []}
+
+
+@app.post("/api/templates/archived")
+def api_set_archived(payload: Dict[str, Any]):
+    ids = payload.get("ids", [])
+    if not isinstance(ids, list):
+        raise HTTPException(status_code=400, detail="ids must be a list")
+    ARCHIVED_FILE.parent.mkdir(parents=True, exist_ok=True)
+    ARCHIVED_FILE.write_text(json.dumps(ids, indent=2), encoding="utf-8")
+    return {"ok": True, "ids": ids}
+
+
 @app.get("/")
 def serve_root():
     return FileResponse(ROOT / "index.html")

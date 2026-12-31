@@ -23,6 +23,7 @@ interface EditorState extends HistorySnapshot {
   history: HistorySnapshot[]
   future: HistorySnapshot[]
   teamTemplates: StudioTemplate[]
+  archivedTemplateIds: string[]
 
   // Multi-page actions
   addPage: () => void
@@ -44,6 +45,7 @@ interface EditorState extends HistorySnapshot {
   updateLayer: (id: string, patch: Partial<StudioLayer>, recordHistory?: boolean) => void
   deleteLayer: (id: string) => void
   duplicateLayer: (id: string) => void
+  convertToPhotoFrame: (id: string) => void
   nudgeSelected: (dx: number, dy: number) => void
   alignLayer: (id: string, mode: 'left' | 'center' | 'right' | 'top' | 'middle' | 'bottom') => void
   reorderLayer: (id: string, dir: 'up' | 'down' | 'top' | 'bottom') => void
@@ -54,6 +56,9 @@ interface EditorState extends HistorySnapshot {
   loadAnalysisResult: (res: any, refImg: string) => void
   exportTemplateJson: (name: string, category: string) => StudioTemplate
   setTeamTemplates: (list: StudioTemplate[]) => void
+  setArchivedTemplateIds: (ids: string[]) => void
+  archiveTemplate: (id: string) => void
+  restoreTemplate: (id: string) => void
   undo: () => void
   redo: () => void
 }
@@ -152,6 +157,7 @@ export const useEditorStore = create<EditorState>((set, get) => ({
   history: [],
   future: [],
   teamTemplates: [],
+  archivedTemplateIds: [],
 
   addPage: () =>
     set((s) => {
@@ -585,6 +591,53 @@ export const useEditorStore = create<EditorState>((set, get) => ({
   },
 
   setTeamTemplates: (teamTemplates) => set({ teamTemplates }),
+  setArchivedTemplateIds: (archivedTemplateIds) => set({ archivedTemplateIds }),
+
+  archiveTemplate: (id) =>
+    set((s) => {
+      const next = Array.from(new Set([...s.archivedTemplateIds, id]))
+      fetch('/api/templates/archived', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ ids: next }),
+      }).catch(() => {})
+      return { archivedTemplateIds: next }
+    }),
+
+  restoreTemplate: (id) =>
+    set((s) => {
+      const next = s.archivedTemplateIds.filter((x) => x !== id)
+      fetch('/api/templates/archived', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ ids: next }),
+      }).catch(() => {})
+      return { archivedTemplateIds: next }
+    }),
+
+  convertToPhotoFrame: (id) =>
+    set((s) => {
+      const layers = s.layers.map((l) =>
+        l.id === id
+          ? {
+              ...l,
+              type: 'photo' as const,
+              name: `${l.name} (Frame)`,
+              hasBorder: true,
+              borderColor: '#ffffff',
+              imageLinked: true,
+              cornerRadius: l.shape === 'circle' ? Math.round(Math.min(l.w, l.h) / 2) : l.cornerRadius || 12,
+            }
+          : l
+      )
+      return {
+        layers,
+        pages: syncActivePage(s.pages, s.activePageIndex, s.backgroundColor, s.cleanBgBase64, layers),
+        history: [...s.history.slice(-29), snap(s)],
+        future: [],
+        statusMessage: 'Converted layer into an editable Photo Frame',
+      }
+    }),
 
   undo: () =>
     set((s) => {

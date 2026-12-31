@@ -4234,20 +4234,44 @@ What's your favourite Sakha memory? Drop it in the comments 👇
       const bg = st.paperColor || "#faf7f2";
       const accent = st.accentColor || "#a61c1c";
       const textCol = st.textColor || "#1f1916";
-      const layers = [];
-      if (sl.tag) {
-        layers.push({ id: `tag_${idx}`, type: "shape", name: "Tag Pill", x: 80, y: 80, w: 280, h: 46, rotation: 0, opacity: 1, zIndex: 1, fill: accent, cornerRadius: 23 });
-        layers.push({ id: `tagt_${idx}`, type: "text", name: "Tag Text", content: sl.tag, x: 80, y: 88, w: 280, h: 34, rotation: 0, opacity: 1, zIndex: 2, fontSize: 18, fontFamily: "Inter", fontWeight: 700, color: "#ffffff", textAlign: "center" });
-      }
-      if (sl.title) {
-        layers.push({ id: `title_${idx}`, type: "text", name: "Title", content: sl.title, x: 80, y: 155, w: 920, h: 110, rotation: 0, opacity: 1, zIndex: 3, fontSize: 68, fontFamily: "Playfair Display", fontWeight: 700, color: textCol, textAlign: "left" });
-      }
+      const layout = sl.layout || "polaroid-top";
       const photoUrl = sl.photoDataUrl || (assets && sl.photoKey ? assets[sl.photoKey] : null);
-      if (photoUrl || sl.layout !== "closing-card") {
-        layers.push({ id: `photo_${idx}`, type: "photo", name: "Photo Frame", x: 80, y: 285, w: 920, h: 580, rotation: 0, opacity: 1, zIndex: 4, imageSrc: photoUrl || undefined, hasBorder: true, borderColor: "#ffffff", cornerRadius: 16 });
-      }
-      if (sl.body || sl.subtitle) {
-        layers.push({ id: `body_${idx}`, type: "text", name: "Body Copy", content: sl.body || sl.subtitle || "", x: 80, y: 905, w: 920, h: 300, rotation: 0, opacity: 0.92, zIndex: 5, fontSize: 32, fontFamily: "Lora", fontWeight: 400, color: textCol, textAlign: "left", lineHeight: 1.45 });
+      const layers = [];
+
+      if (layout === "full-photo") {
+        layers.push({ id: `photo_${idx}`, type: "photo", name: "Full Photo", x: 0, y: 0, w: 1080, h: 1350, rotation: 0, opacity: 1, zIndex: 1, imageSrc: photoUrl || undefined, hasBorder: false, cornerRadius: 0 });
+        if (sl.title) layers.push({ id: `title_${idx}`, type: "text", name: "Title", content: sl.title, x: 80, y: 1040, w: 920, h: 100, rotation: 0, opacity: 1, zIndex: 2, fontSize: 64, fontFamily: "Playfair Display", fontWeight: 700, color: "#ffffff", textAlign: "left", shadowEnabled: true, shadowBlur: 16 });
+      } else if (layout === "cover") {
+        layers.push({ id: `photo_${idx}`, type: "photo", name: "Cover Photo", x: 0, y: 0, w: 1080, h: 940, rotation: 0, opacity: 1, zIndex: 1, imageSrc: photoUrl || undefined, hasBorder: false, cornerRadius: 0 });
+        layers.push({ id: `wave_${idx}`, type: "shape", name: "Cream Card Base", x: 0, y: 880, w: 1080, h: 470, rotation: 0, opacity: 1, zIndex: 2, fill: bg, cornerRadius: 36 });
+        if (sl.tag) {
+          layers.push({ id: `tag_${idx}`, type: "shape", name: "Tag Pill", x: 80, y: 920, w: 280, h: 42, rotation: 0, opacity: 1, zIndex: 3, fill: accent, cornerRadius: 21 });
+          layers.push({ id: `tagt_${idx}`, type: "text", name: "Tag Text", content: sl.tag, x: 80, y: 928, w: 280, h: 30, rotation: 0, opacity: 1, zIndex: 4, fontSize: 17, fontFamily: "Inter", fontWeight: 700, color: "#ffffff", textAlign: "center" });
+        }
+        if (sl.title) layers.push({ id: `title_${idx}`, type: "text", name: "Title", content: sl.title, x: 80, y: 980, w: 920, h: 110, rotation: 0, opacity: 1, zIndex: 5, fontSize: 68, fontFamily: "Playfair Display", fontWeight: 700, color: textCol, textAlign: "left" });
+        if (sl.body || sl.subtitle) layers.push({ id: `body_${idx}`, type: "text", name: "Subtitle", content: sl.body || sl.subtitle || "", x: 80, y: 1095, w: 920, h: 180, rotation: 0, opacity: 0.9, zIndex: 6, fontSize: 30, fontFamily: "Lora", fontWeight: 400, color: textCol, textAlign: "left", lineHeight: 1.4 });
+      } else if (layout === "collage-2") {
+        if (sl.title) layers.push({ id: `title_${idx}`, type: "text", name: "Title", content: sl.title, x: 80, y: 85, w: 920, h: 100, rotation: 0, opacity: 1, zIndex: 1, fontSize: 68, fontFamily: "Playfair Display", fontWeight: 700, color: textCol, textAlign: "left" });
+        layers.push({ id: `p1_${idx}`, type: "photo", name: "Photo Frame 1", x: 80, y: 225, w: 445, h: 520, rotation: -2, opacity: 1, zIndex: 2, imageSrc: photoUrl || undefined, hasBorder: true, borderColor: "#ffffff", cornerRadius: 12, shadowEnabled: true, shadowBlur: 18, shadowOffsetY: 8, shadowOpacity: 0.22 });
+        layers.push({ id: `p2_${idx}`, type: "photo", name: "Photo Frame 2", x: 555, y: 265, w: 445, h: 520, rotation: 2, opacity: 1, zIndex: 3, imageSrc: photoUrl || undefined, hasBorder: true, borderColor: "#ffffff", cornerRadius: 12, shadowEnabled: true, shadowBlur: 18, shadowOffsetY: 8, shadowOpacity: 0.22 });
+        if (sl.body || sl.subtitle) layers.push({ id: `body_${idx}`, type: "text", name: "Body Copy", content: sl.body || sl.subtitle || "", x: 80, y: 855, w: 920, h: 320, rotation: 0, opacity: 0.92, zIndex: 4, fontSize: 32, fontFamily: "Lora", fontWeight: 400, color: textCol, textAlign: "left", lineHeight: 1.45 });
+      } else if (layout === "collage-3") {
+        if (sl.title) layers.push({ id: `title_${idx}`, type: "text", name: "Title", content: sl.title, x: 80, y: 80, w: 920, h: 95, rotation: 0, opacity: 1, zIndex: 1, fontSize: 66, fontFamily: "Playfair Display", fontWeight: 700, color: textCol, textAlign: "left" });
+        layers.push({ id: `p1_${idx}`, type: "photo", name: "Photo Frame 1", x: 80, y: 205, w: 445, h: 320, rotation: 0, opacity: 1, zIndex: 2, imageSrc: photoUrl || undefined, hasBorder: true, borderColor: "#ffffff", cornerRadius: 12 });
+        layers.push({ id: `p2_${idx}`, type: "photo", name: "Photo Frame 2", x: 555, y: 205, w: 445, h: 320, rotation: 0, opacity: 1, zIndex: 3, imageSrc: photoUrl || undefined, hasBorder: true, borderColor: "#ffffff", cornerRadius: 12 });
+        layers.push({ id: `p3_${idx}`, type: "photo", name: "Photo Frame 3", x: 80, y: 550, w: 920, h: 340, rotation: 0, opacity: 1, zIndex: 4, imageSrc: photoUrl || undefined, hasBorder: true, borderColor: "#ffffff", cornerRadius: 12 });
+        if (sl.body || sl.subtitle) layers.push({ id: `body_${idx}`, type: "text", name: "Body Copy", content: sl.body || sl.subtitle || "", x: 80, y: 935, w: 920, h: 280, rotation: 0, opacity: 0.92, zIndex: 5, fontSize: 32, fontFamily: "Lora", fontWeight: 400, color: textCol, textAlign: "left", lineHeight: 1.45 });
+      } else if (layout === "closing-card") {
+        if (sl.title) layers.push({ id: `title_${idx}`, type: "text", name: "Closing Title", content: sl.title, x: 90, y: 470, w: 900, h: 110, rotation: 0, opacity: 1, zIndex: 1, fontSize: 74, fontFamily: "Cormorant Garamond", fontWeight: 700, color: accent, textAlign: "center" });
+        if (sl.body || sl.subtitle) layers.push({ id: `body_${idx}`, type: "text", name: "Closing Copy", content: sl.body || sl.subtitle || "", x: 120, y: 600, w: 840, h: 200, rotation: 0, opacity: 0.9, zIndex: 2, fontSize: 32, fontFamily: "Inter", fontWeight: 400, color: textCol, textAlign: "center", lineHeight: 1.5 });
+      } else {
+        if (sl.tag) {
+          layers.push({ id: `tag_${idx}`, type: "shape", name: "Tag Pill", x: 80, y: 75, w: 280, h: 46, rotation: 0, opacity: 1, zIndex: 1, fill: accent, cornerRadius: 23 });
+          layers.push({ id: `tagt_${idx}`, type: "text", name: "Tag Text", content: sl.tag, x: 80, y: 83, w: 280, h: 34, rotation: 0, opacity: 1, zIndex: 2, fontSize: 18, fontFamily: "Inter", fontWeight: 700, color: "#ffffff", textAlign: "center" });
+        }
+        if (sl.title) layers.push({ id: `title_${idx}`, type: "text", name: "Title", content: sl.title, x: 80, y: 140, w: 920, h: 105, rotation: 0, opacity: 1, zIndex: 3, fontSize: 68, fontFamily: "Playfair Display", fontWeight: 700, color: textCol, textAlign: "left" });
+        layers.push({ id: `photo_${idx}`, type: "photo", name: "Polaroid Frame", x: 120, y: 270, w: 840, h: 580, rotation: -1.5, opacity: 1, zIndex: 4, imageSrc: photoUrl || undefined, hasBorder: true, borderColor: "#ffffff", cornerRadius: 12, shadowEnabled: true, shadowBlur: 22, shadowOffsetY: 10, shadowOpacity: 0.25 });
+        if (sl.body || sl.subtitle) layers.push({ id: `body_${idx}`, type: "text", name: "Body Copy", content: sl.body || sl.subtitle || "", x: 80, y: 895, w: 920, h: 300, rotation: 0, opacity: 0.92, zIndex: 5, fontSize: 32, fontFamily: "Lora", fontWeight: 400, color: textCol, textAlign: "left", lineHeight: 1.45 });
       }
       return { id: `sakha_page_${idx}`, name: sl.label || `Slide ${idx + 1}`, backgroundColor: bg, cleanBgBase64: null, layers };
     }

@@ -27,12 +27,15 @@ import type { BlendMode } from '../types/editor'
 
 export function RightInspector() {
   const {
+    width: canvasW,
+    height: canvasH,
     layers,
     selectedIds,
     selectLayers,
     updateLayer,
     deleteLayer,
     duplicateLayer,
+    convertToPhotoFrame,
     alignLayer,
     reorderLayer,
     mergeSelectedLayers,
@@ -139,18 +142,49 @@ export function RightInspector() {
               </button>
             </div>
 
-            <div className="grid grid-cols-4 gap-1.5">
-              {(['x', 'y', 'w', 'h'] as const).map((k) => (
-                <label key={k} className="block">
-                  <span className="text-[10px] text-slate-500 uppercase">{k}</span>
-                  <input
-                    type="number"
-                    value={selected[k]}
-                    onChange={(e) => updateLayer(selected.id, { [k]: Number(e.target.value) })}
-                    className="w-full bg-slate-50 border border-slate-200 rounded px-1.5 py-1 text-slate-900"
-                  />
-                </label>
-              ))}
+            {/* Percentage Width & Height Sliders + Exact X/Y/W/H */}
+            <div className="space-y-1.5 bg-slate-50 border border-slate-200 rounded-lg p-2">
+              <label className="block">
+                <div className="flex justify-between text-[10px] text-slate-600">
+                  <span>Width ({Math.round((selected.w / canvasW) * 100)}%)</span>
+                  <span className="font-mono">{selected.w}px</span>
+                </div>
+                <input
+                  type="range"
+                  min={5}
+                  max={120}
+                  value={Math.max(5, Math.min(120, Math.round((selected.w / canvasW) * 100)))}
+                  onChange={(e) => updateLayer(selected.id, { w: Math.round((Number(e.target.value) / 100) * canvasW) }, false)}
+                  className="w-full accent-violet-600"
+                />
+              </label>
+              <label className="block">
+                <div className="flex justify-between text-[10px] text-slate-600">
+                  <span>Height ({Math.round((selected.h / canvasH) * 100)}%)</span>
+                  <span className="font-mono">{selected.h}px</span>
+                </div>
+                <input
+                  type="range"
+                  min={3}
+                  max={120}
+                  value={Math.max(3, Math.min(120, Math.round((selected.h / canvasH) * 100)))}
+                  onChange={(e) => updateLayer(selected.id, { h: Math.round((Number(e.target.value) / 100) * canvasH) }, false)}
+                  className="w-full accent-violet-600"
+                />
+              </label>
+              <div className="grid grid-cols-4 gap-1.5 pt-1">
+                {(['x', 'y', 'w', 'h'] as const).map((k) => (
+                  <label key={k} className="block">
+                    <span className="text-[10px] text-slate-500 uppercase">{k}</span>
+                    <input
+                      type="number"
+                      value={selected[k]}
+                      onChange={(e) => updateLayer(selected.id, { [k]: Number(e.target.value) })}
+                      className="w-full bg-white border border-slate-200 rounded px-1.5 py-0.5 text-slate-900"
+                    />
+                  </label>
+                ))}
+              </div>
             </div>
 
             <div className="grid grid-cols-2 gap-2">
@@ -312,6 +346,69 @@ export function RightInspector() {
                     {cuttingOut ? 'Cutting...' : 'Auto Cutout'}
                   </button>
                 </div>
+
+                {/* Inside Image Pan / Zoom / Link Controls */}
+                <div className="p-2 bg-sky-50/70 border border-sky-200 rounded-lg space-y-1.5">
+                  <div className="flex items-center justify-between">
+                    <span className="text-[11px] font-semibold text-sky-900">Inside Image Transform</span>
+                    <button
+                      onClick={() => updateLayer(selected.id, { imageLinked: selected.imageLinked === false })}
+                      className="text-[10px] px-1.5 py-0.5 rounded bg-white border border-sky-200 text-sky-700 font-medium"
+                    >
+                      {selected.imageLinked === false ? '🔓 Unlinked' : '🔗 Linked'}
+                    </button>
+                  </div>
+                  <label className="block">
+                    <div className="flex justify-between text-[10px] text-slate-600">
+                      <span>Image Zoom</span>
+                      <span>{Math.round((selected.imageScale ?? 1) * 100)}%</span>
+                    </div>
+                    <input
+                      type="range"
+                      min={50}
+                      max={250}
+                      value={Math.round((selected.imageScale ?? 1) * 100)}
+                      onChange={(e) => updateLayer(selected.id, { imageScale: Number(e.target.value) / 100 }, false)}
+                      className="w-full accent-sky-600"
+                    />
+                  </label>
+                  <div className="grid grid-cols-2 gap-2">
+                    <label className="block">
+                      <span className="text-[10px] text-slate-600">Pan X ({selected.imageOffsetX ?? 0})</span>
+                      <input
+                        type="range"
+                        min={-300}
+                        max={300}
+                        value={selected.imageOffsetX ?? 0}
+                        onChange={(e) => updateLayer(selected.id, { imageOffsetX: Number(e.target.value) }, false)}
+                        className="w-full accent-sky-600"
+                      />
+                    </label>
+                    <label className="block">
+                      <span className="text-[10px] text-slate-600">Pan Y ({selected.imageOffsetY ?? 0})</span>
+                      <input
+                        type="range"
+                        min={-300}
+                        max={300}
+                        value={selected.imageOffsetY ?? 0}
+                        onChange={(e) => updateLayer(selected.id, { imageOffsetY: Number(e.target.value) }, false)}
+                        className="w-full accent-sky-600"
+                      />
+                    </label>
+                  </div>
+                  <label className="block">
+                    <span className="text-[10px] text-slate-600">Image Rotate ({selected.imageRotation ?? 0}°)</span>
+                    <input
+                      type="range"
+                      min={-180}
+                      max={180}
+                      value={selected.imageRotation ?? 0}
+                      onChange={(e) => updateLayer(selected.id, { imageRotation: Number(e.target.value) }, false)}
+                      className="w-full accent-sky-600"
+                    />
+                  </label>
+                </div>
+
                 <label className="flex items-center justify-between text-slate-600">
                   <span>Corner Radius ({selected.cornerRadius || 0}px)</span>
                   <input
@@ -327,23 +424,33 @@ export function RightInspector() {
             )}
 
             {(selected.type === 'shape' || selected.type === 'button' || selected.type === 'icon') && (
-              <div className="flex items-center gap-2 pt-1 border-t border-slate-200">
-                <span className="text-slate-500">Fill:</span>
-                <input
-                  type="color"
-                  value={selected.fill || '#cbd5e1'}
-                  onChange={(e) => updateLayer(selected.id, { fill: e.target.value })}
-                  className="w-8 h-7 rounded cursor-pointer border border-slate-200"
-                />
-                <span className="text-slate-500 ml-2">Radius:</span>
-                <input
-                  type="number"
-                  min={0}
-                  max={200}
-                  value={selected.cornerRadius || 0}
-                  onChange={(e) => updateLayer(selected.id, { cornerRadius: Number(e.target.value) })}
-                  className="w-16 bg-slate-50 border border-slate-200 rounded px-2 py-1"
-                />
+              <div className="space-y-2 pt-1 border-t border-slate-200">
+                <div className="flex items-center gap-2">
+                  <span className="text-slate-500">Fill:</span>
+                  <input
+                    type="color"
+                    value={selected.fill || '#cbd5e1'}
+                    onChange={(e) => updateLayer(selected.id, { fill: e.target.value })}
+                    className="w-8 h-7 rounded cursor-pointer border border-slate-200"
+                  />
+                  <span className="text-slate-500 ml-2">Radius:</span>
+                  <input
+                    type="number"
+                    min={0}
+                    max={200}
+                    value={selected.cornerRadius || 0}
+                    onChange={(e) => updateLayer(selected.id, { cornerRadius: Number(e.target.value) })}
+                    className="w-16 bg-slate-50 border border-slate-200 rounded px-2 py-1"
+                  />
+                </div>
+                {(selected.type === 'shape' || selected.type === 'button') && (
+                  <button
+                    onClick={() => convertToPhotoFrame(selected.id)}
+                    className="w-full py-1.5 rounded-lg bg-violet-50 hover:bg-violet-100 border border-violet-200 text-violet-700 font-semibold text-xs"
+                  >
+                    🖼 Convert Shape to Photo Frame
+                  </button>
+                )}
               </div>
             )}
           </div>

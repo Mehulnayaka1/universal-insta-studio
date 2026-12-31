@@ -48,6 +48,7 @@ export default function App() {
     loadProjectPages,
     exportTemplateJson,
     setTeamTemplates,
+    setArchivedTemplateIds,
     undo,
     redo,
   } = useEditorStore()
@@ -83,7 +84,7 @@ export default function App() {
 
   const refreshTeamTemplates = async () => {
     try {
-      const res = await fetch('/api/templates')
+      const [res, archRes] = await Promise.all([fetch('/api/templates'), fetch('/api/templates/archived')])
       const data = await res.json()
       if (data.ok && Array.isArray(data.templates)) {
         setTeamTemplates(
@@ -96,6 +97,10 @@ export default function App() {
             source: 'team',
           }))
         )
+      }
+      const archData = await archRes.json()
+      if (archData.ok && Array.isArray(archData.ids)) {
+        setArchivedTemplateIds(archData.ids)
       }
     } catch {
       // offline fallback

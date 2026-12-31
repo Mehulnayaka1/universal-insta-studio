@@ -36,30 +36,36 @@ function shadowProps(layer: StudioLayer) {
 function PhotoFrameNode({
   layer,
   isSelected,
+  editingInside,
   onSelect,
+  onEnterEditInside,
+  onContextMenu,
   onChange,
   onSnap,
 }: {
   layer: StudioLayer
   isSelected: boolean
+  editingInside: boolean
   onSelect: (e: any) => void
+  onEnterEditInside: () => void
+  onContextMenu: (e: any) => void
   onChange: (patch: Partial<StudioLayer>) => void
   onSnap: (node: Konva.Node) => void
 }) {
   const img = useHtmlImage(layer.imageSrc || layer.cropBase64)
   const w = layer.w
   const h = layer.h
+  const imgScale = layer.imageScale ?? 1
+  const imgOffX = layer.imageOffsetX ?? 0
+  const imgOffY = layer.imageOffsetY ?? 0
+  const imgRot = layer.imageRotation ?? 0
 
-  let drawW = w
-  let drawH = h
-  let drawX = 0
-  let drawY = 0
+  let baseW = w
+  let baseH = h
   if (img && img.width > 0 && img.height > 0) {
     const scale = Math.max(w / img.width, h / img.height)
-    drawW = img.width * scale
-    drawH = img.height * scale
-    drawX = (w - drawW) / 2
-    drawY = (h - drawH) / 2
+    baseW = img.width * scale * imgScale
+    baseH = img.height * scale * imgScale
   }
 
   return (
@@ -72,9 +78,11 @@ function PhotoFrameNode({
       rotation={layer.rotation}
       opacity={layer.opacity}
       globalCompositeOperation={layer.blendMode || 'source-over'}
-      draggable={!layer.locked}
+      draggable={!layer.locked && !editingInside}
       onClick={onSelect}
       onTap={onSelect}
+      onDblClick={onEnterEditInside}
+      onContextMenu={onContextMenu}
       onDragMove={(e) => onSnap(e.target)}
       onDragEnd={(e) => onChange({ x: Math.round(e.target.x()), y: Math.round(e.target.y()) })}
       onTransformEnd={(e) => {
@@ -107,7 +115,26 @@ function PhotoFrameNode({
           ctx.closePath()
         }}
       >
-        {img && <KonvaImage image={img} x={drawX} y={drawY} width={drawW} height={drawH} />}
+        {img && (
+          <KonvaImage
+            image={img}
+            x={w / 2 + imgOffX}
+            y={h / 2 + imgOffY}
+            offsetX={baseW / 2}
+            offsetY={baseH / 2}
+            width={baseW}
+            height={baseH}
+            rotation={imgRot}
+            draggable={editingInside}
+            onDragEnd={(e) => {
+              e.cancelBubble = true
+              onChange({
+                imageOffsetX: Math.round(e.target.x() - w / 2),
+                imageOffsetY: Math.round(e.target.y() - h / 2),
+              })
+            }}
+          />
+        )}
         {!img && (
           <Text
             text="Drop Photo Here"
@@ -124,8 +151,8 @@ function PhotoFrameNode({
         <Rect
           width={w}
           height={h}
-          stroke={layer.borderColor || '#ffffff'}
-          strokeWidth={4}
+          stroke={editingInside ? '#0ea5e9' : layer.borderColor || '#ffffff'}
+          strokeWidth={editingInside ? 6 : 4}
           cornerRadius={layer.cornerRadius || 0}
           listening={false}
         />
@@ -157,6 +184,7 @@ export const CanvasStage = React.forwardRef<Konva.Stage, { onSaveShortcut?: () =
       addLayer,
       deleteLayer,
       duplicateLayer,
+      convertToPhotoFrame,
       nudgeSelected,
       setDrawMode,
       undo,
@@ -175,6 +203,8 @@ export const CanvasStage = React.forwardRef<Konva.Stage, { onSaveShortcut?: () =
     const [guides, setGuides] = useState<{ x?: number; y?: number }>({})
     const [drawBox, setDrawBox] = useState<{ x: number; y: number; w: number; h: number } | null>(null)
     const [editingTextId, setEditingTextId] = useState<string | null>(null)
+    const [editingImageId, setEditingImageId] = useState<string | null>(null)
+    const [ctxMenu, setCtxMenu] = useState<{ x: number; y: number; layerId: string } | null>(null)
 
     const setStageRef = (node: Konva.Stage | null) => {
       internalStageRef.current = node
@@ -323,6 +353,7 @@ export const CanvasStage = React.forwardRef<Konva.Stage, { onSaveShortcut?: () =
               scaleX={zoom}
               scaleY={zoom}
               onMouseDown={(e) => {
+                setCtxMenu(null)
                 if (drawMode) {
                   const pos = e.target.getStage()?.getPointerPosition()
                   if (pos) setDrawBox({ x: pos.x / zoom, y: pos.y / zoom, w: 1, h: 1 })
@@ -330,6 +361,7 @@ export const CanvasStage = React.forwardRef<Konva.Stage, { onSaveShortcut?: () =
                 }
                 if (e.target === e.target.getStage() || e.target.id() === 'canvas_bg') {
                   selectLayers([])
+                  setEditingImageId(null)
                 }
               }}
               onMouseMove={(e) => {
@@ -392,7 +424,18 @@ export const CanvasStage = React.forwardRef<Konva.Stage, { onSaveShortcut?: () =
                         key={layer.id}
                         layer={layer}
                         isSelected={isSelected}
-                        onSelect={onSelect}
+                        editingInside={editingImageId === layer.id}
+                        onSelect={(e) => {
+                          onSelect(e)
+                          if (editingImageId && editingImageId !== layer.id) setEditingImageId(null)
+                        }}
+                        onEnterEditInside={() => setEditingImageId(editingImageId === layer.id ? null : layer.id)}
+                        onContextMenu={(e) => {
+                          e.evt.preventDefault()
+                          e.cancelBubble = true
+                          selectLayers([layer.id])
+                          setCtxMenu({ x: e.evt.clientX, y: e.evt.clientY, layerId: layer.id })
+                        }}
                         onChange={(p) => updateLayer(layer.id, p)}
                         onSnap={handleSnap}
                       />
@@ -509,6 +552,12 @@ export const CanvasStage = React.forwardRef<Konva.Stage, { onSaveShortcut?: () =
                       {...shadowProps(layer)}
                       draggable={!layer.locked}
                       onClick={onSelect}
+                      onContextMenu={(e) => {
+                        e.evt.preventDefault()
+                        e.cancelBubble = true
+                        selectLayers([layer.id])
+                        setCtxMenu({ x: e.evt.clientX, y: e.evt.clientY, layerId: layer.id })
+                      }}
                       onDragMove={(e) => handleSnap(e.target)}
                       onDragEnd={(e) => updateLayer(layer.id, { x: Math.round(e.target.x()), y: Math.round(e.target.y()) })}
                       onTransformEnd={(e) => {
@@ -588,6 +637,84 @@ export const CanvasStage = React.forwardRef<Konva.Stage, { onSaveShortcut?: () =
                 }}
               />
             )}
+
+            {ctxMenu && (() => {
+              const target = layers.find((l) => l.id === ctxMenu.layerId)
+              if (!target) return null
+              const isPhoto = target.type === 'photo' || target.type === 'logo'
+              const isShape = target.type === 'shape' || target.type === 'button'
+              const linked = target.imageLinked !== false
+              return (
+                <div
+                  style={{ position: 'fixed', left: ctxMenu.x, top: ctxMenu.y, zIndex: 60 }}
+                  className="w-52 bg-white border border-slate-200 rounded-xl shadow-2xl py-1.5 text-xs text-slate-800"
+                  onClick={(e) => e.stopPropagation()}
+                >
+                  {isPhoto && (
+                    <>
+                      <button
+                        onClick={() => {
+                          setEditingImageId(editingImageId === target.id ? null : target.id)
+                          setCtxMenu(null)
+                        }}
+                        className="w-full text-left px-3 py-1.5 hover:bg-slate-100 font-medium text-sky-700"
+                      >
+                        {editingImageId === target.id ? 'Done Adjusting Image' : 'Move / Pan Inside Image'}
+                      </button>
+                      <button
+                        onClick={() => {
+                          updateLayer(target.id, { imageLinked: !linked })
+                          if (linked) setEditingImageId(target.id)
+                          else setEditingImageId(null)
+                          setCtxMenu(null)
+                        }}
+                        className="w-full text-left px-3 py-1.5 hover:bg-slate-100"
+                      >
+                        {linked ? '🔓 Unlink Image (Transform Img Only)' : '🔗 Link Image to Frame'}
+                      </button>
+                      <button
+                        onClick={() => {
+                          updateLayer(target.id, { imageOffsetX: 0, imageOffsetY: 0, imageScale: 1, imageRotation: 0 })
+                          setCtxMenu(null)
+                        }}
+                        className="w-full text-left px-3 py-1.5 hover:bg-slate-100 text-slate-500"
+                      >
+                        Reset Image Crop
+                      </button>
+                    </>
+                  )}
+                  {isShape && (
+                    <button
+                      onClick={() => {
+                        convertToPhotoFrame(target.id)
+                        setCtxMenu(null)
+                      }}
+                      className="w-full text-left px-3 py-1.5 hover:bg-violet-50 font-semibold text-violet-700"
+                    >
+                      🖼 Convert to Photo Frame
+                    </button>
+                  )}
+                  <button
+                    onClick={() => {
+                      duplicateLayer(target.id)
+                      setCtxMenu(null)
+                    }}
+                    className="w-full text-left px-3 py-1.5 hover:bg-slate-100"
+                  >
+                    Duplicate (Ctrl+D)
+                  </button>
+                  <button
+                    onClick={() => {
+                      deleteLayer(target.id)
+                      setCtxMenu(null)
+                    }}
+                    className="w-full text-left px-3 py-1.5 hover:bg-rose-50 text-rose-600"
+                  >
+                    Delete
+                  </button>
+                </div>
+              )
+            })()}
           </div>
         </div>
 

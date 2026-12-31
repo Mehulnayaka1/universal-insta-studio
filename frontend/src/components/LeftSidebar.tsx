@@ -1,5 +1,5 @@
 import React, { useMemo, useState } from 'react'
-import { LayoutTemplate, Shapes, Type, Palette, Upload, Search, Plus, Sparkles } from 'lucide-react'
+import { LayoutTemplate, Shapes, Type, Palette, Upload, Search, Plus, Sparkles, Archive, RotateCcw, Trash2 } from 'lucide-react'
 import { ICONS } from '@/lib/assets/icon-pack'
 import { useEditorStore } from '../store/useEditorStore'
 import { getCanvixTemplates, SAKHA_TEMPLATES } from '../utils/templateAdapter'
@@ -12,6 +12,10 @@ export function LeftSidebar() {
 
   const {
     teamTemplates,
+    setTeamTemplates,
+    archivedTemplateIds,
+    archiveTemplate,
+    restoreTemplate,
     loadTemplate,
     addLayer,
     layers,
@@ -28,15 +32,31 @@ export function LeftSidebar() {
   const categories = useMemo(() => {
     const set = new Set<string>(['All', 'Sakha', 'Scanned Refs'])
     allTemplates.forEach((t) => set.add(t.category))
+    set.add('Archived')
     return Array.from(set)
   }, [allTemplates])
 
   const filteredTemplates = useMemo(() => {
     const q = query.trim().toLowerCase()
+    const isArchivedTab = cat === 'Archived'
     return allTemplates
-      .filter((t) => (cat === 'All' || t.category === cat) && (!q || t.name.toLowerCase().includes(q) || t.category.toLowerCase().includes(q)))
+      .filter((t) => {
+        const isArch = archivedTemplateIds.includes(t.id)
+        if (isArchivedTab) return isArch && (!q || t.name.toLowerCase().includes(q))
+        if (isArch) return false
+        return (cat === 'All' || t.category === cat) && (!q || t.name.toLowerCase().includes(q) || t.category.toLowerCase().includes(q))
+      })
       .slice(0, 60)
-  }, [allTemplates, cat, query])
+  }, [allTemplates, archivedTemplateIds, cat, query])
+
+  const deletePermanently = async (id: string) => {
+    try {
+      await fetch(`/api/templates/${id}`, { method: 'DELETE' })
+      setTeamTemplates(teamTemplates.filter((t) => t.id !== id))
+    } catch {
+      archiveTemplate(id)
+    }
+  }
 
   const filteredIcons = useMemo(() => {
     const q = query.trim().toLowerCase()
@@ -127,19 +147,51 @@ export function LeftSidebar() {
               ))}
             </div>
             <div className="grid grid-cols-2 gap-2">
-              {filteredTemplates.map((tpl) => (
-                <button
-                  key={tpl.id}
-                  onClick={() => loadTemplate(tpl)}
-                  className="group text-left bg-white border border-slate-200 hover:border-violet-500 rounded-xl p-1.5 transition shadow-2xs"
-                >
-                  <div className="aspect-[4/3] rounded-lg mb-1.5 overflow-hidden border border-slate-100 bg-slate-50">
-                    <TemplateThumb tpl={tpl} />
+              {filteredTemplates.map((tpl) => {
+                const isArch = archivedTemplateIds.includes(tpl.id)
+                return (
+                  <div
+                    key={tpl.id}
+                    className="group relative text-left bg-white border border-slate-200 hover:border-violet-500 rounded-xl p-1.5 transition shadow-2xs"
+                  >
+                    <button onClick={() => loadTemplate(tpl)} className="w-full text-left">
+                      <div className="aspect-[4/3] rounded-lg mb-1.5 overflow-hidden border border-slate-100 bg-slate-50">
+                        <TemplateThumb tpl={tpl} />
+                      </div>
+                      <div className="text-[11px] font-medium text-slate-800 truncate">{tpl.name}</div>
+                      <div className="text-[10px] text-slate-400 truncate">{tpl.category}</div>
+                    </button>
+                    <div className="absolute top-2 right-2 flex gap-1 opacity-0 group-hover:opacity-100 transition">
+                      {isArch ? (
+                        <button
+                          onClick={(e) => { e.stopPropagation(); restoreTemplate(tpl.id) }}
+                          title="Restore template"
+                          className="p-1 rounded bg-white/95 border border-slate-200 text-emerald-600 hover:bg-emerald-50 shadow-xs"
+                        >
+                          <RotateCcw className="w-3 h-3" />
+                        </button>
+                      ) : (
+                        <button
+                          onClick={(e) => { e.stopPropagation(); archiveTemplate(tpl.id) }}
+                          title="Archive template"
+                          className="p-1 rounded bg-white/95 border border-slate-200 text-slate-600 hover:bg-amber-50 hover:text-amber-600 shadow-xs"
+                        >
+                          <Archive className="w-3 h-3" />
+                        </button>
+                      )}
+                      {tpl.source === 'team' && (
+                        <button
+                          onClick={(e) => { e.stopPropagation(); deletePermanently(tpl.id) }}
+                          title="Delete permanently"
+                          className="p-1 rounded bg-white/95 border border-slate-200 text-rose-600 hover:bg-rose-50 shadow-xs"
+                        >
+                          <Trash2 className="w-3 h-3" />
+                        </button>
+                      )}
+                    </div>
                   </div>
-                  <div className="text-[11px] font-medium text-slate-800 truncate">{tpl.name}</div>
-                  <div className="text-[10px] text-slate-400 truncate">{tpl.category}</div>
-                </button>
-              ))}
+                )
+              })}
             </div>
           </>
         )}

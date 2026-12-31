@@ -52,6 +52,11 @@ export interface StudioLayer {
   // Image / Photo / Logo properties
   imageSrc?: string
   cropBase64?: string
+  imageOffsetX?: number
+  imageOffsetY?: number
+  imageScale?: number
+  imageRotation?: number
+  imageLinked?: boolean
   // Icon path (SVG path data in 100x100 box)
   svgPath?: string
 }
