@@ -1918,26 +1918,30 @@ What's your favourite Sakha memory? Drop it in the comments 👇
         if (ratio >= 1) { targetH = 1080; targetW = Math.round(1080 * ratio); }
         else { targetW = 1080; targetH = Math.round(1080 / ratio); }
       }
-      // --- Universal 24x30 Spatial Blueprint Scanner (segments ANY photo count & quiet text zone) ---
-      const gw = 24, gh = 30;
+      // --- Universal 48x60 Gutter-Aware Spatial Blueprint Scanner (segments 1-8+ frames & quiet text zone) ---
+      const sgw = 48, sgh = 60, scw = 4, sch = 4;
       const sc = document.createElement("canvas");
-      sc.width = gw * 4; sc.height = gh * 4;
+      sc.width = sgw * scw; sc.height = sgh * sch;
       const sctx = sc.getContext("2d");
       sctx.drawImage(img, 0, 0, sc.width, sc.height);
       const sd = sctx.getImageData(0, 0, sc.width, sc.height).data;
-      const cellPhoto = Array.from({ length: gh }, () => Array(gw).fill(false));
-      const cellVar = Array.from({ length: gh }, () => Array(gw).fill(0));
 
-      for (let gy = 0; gy < gh; gy++) {
-        for (let gx = 0; gx < gw; gx++) {
-          let sum = 0, sq = 0, satSum = 0, n = 0;
-          for (let py = gy * 4; py < (gy + 1) * 4; py++) {
-            for (let px = gx * 4; px < (gx + 1) * 4; px++) {
+      const cellPhoto = Array.from({ length: sgh }, () => Array(sgw).fill(false));
+      const cellVar = Array.from({ length: sgh }, () => Array(sgw).fill(0));
+      const cellWhite = Array.from({ length: sgh }, () => Array(sgw).fill(0));
+
+      for (let gy = 0; gy < sgh; gy++) {
+        for (let gx = 0; gx < sgw; gx++) {
+          let sum = 0, sq = 0, satSum = 0, sepPx = 0, wPx = 0, n = 0;
+          for (let py = gy * sch; py < (gy + 1) * sch; py++) {
+            for (let px = gx * scw; px < (gx + 1) * scw; px++) {
               const i = (py * sc.width + px) * 4;
               const r = sd[i], g = sd[i + 1], b = sd[i + 2];
               const lum = luminance(r, g, b);
               sum += lum; sq += lum * lum;
               satSum += rgbToHsl(r, g, b).s;
+              if (r > 228 && g > 228 && b > 228) { wPx++; sepPx++; }
+              else if (Math.abs(r - bgR) + Math.abs(g - bgG) + Math.abs(b - bgB) < 34) { sepPx++; }
               n++;
             }
           }
@@ -1945,16 +1949,19 @@ What's your favourite Sakha memory? Drop it in the comments 👇
           const v = Math.max(0, sq / n - m * m);
           const avgS = satSum / n;
           cellVar[gy][gx] = v;
-          const isWhiteFrame = m > 0.91 && avgS < 0.1;
-          cellPhoto[gy][gx] = !isWhiteFrame && (v > 0.009 || (avgS > 0.35 && m < 0.85));
+          cellWhite[gy][gx] = wPx / n;
+          if (sepPx / n >= 0.25) {
+            cellPhoto[gy][gx] = false;
+          } else {
+            cellPhoto[gy][gx] = (v > 0.004 || (avgS > 0.28 && m < 0.88));
+          }
         }
       }
 
-      // Flood-fill connected components of photo cells
-      const visited = Array.from({ length: gh }, () => Array(gw).fill(false));
+      const visited = Array.from({ length: sgh }, () => Array(sgw).fill(false));
       const comps = [];
-      for (let gy = 0; gy < gh; gy++) {
-        for (let gx = 0; gx < gw; gx++) {
+      for (let gy = 0; gy < sgh; gy++) {
+        for (let gx = 0; gx < sgw; gx++) {
           if (!cellPhoto[gy][gx] || visited[gy][gx]) continue;
           const stack = [[gx, gy]];
           visited[gy][gx] = true;
@@ -1966,54 +1973,74 @@ What's your favourite Sakha memory? Drop it in the comments 👇
             if (cy < minY) minY = cy; if (cy > maxY) maxY = cy;
             [[1,0],[-1,0],[0,1],[0,-1]].forEach(([dx, dy]) => {
               const nx = cx + dx, ny = cy + dy;
-              if (nx >= 0 && nx < gw && ny >= 0 && ny < gh && !visited[ny][nx] && cellPhoto[ny][nx]) {
+              if (nx >= 0 && nx < sgw && ny >= 0 && ny < sgh && !visited[ny][nx] && cellPhoto[ny][nx]) {
                 visited[ny][nx] = true;
                 stack.push([nx, ny]);
               }
             });
           }
-          if (count >= 12) {
-            comps.push({
-              x: Math.max(0.03, minX / gw),
-              y: Math.max(0.03, minY / gh),
-              w: Math.min(0.94, (maxX - minX + 1) / gw),
-              h: Math.min(0.92, (maxY - minY + 1) / gh),
-              area: count,
-              hasBorder: whitePct > 0.02,
-              tilt: whitePct > 0.02 ? (comps.length % 2 === 0 ? -2.2 : 2.2) : 0
-            });
+          if (count >= 20) {
+            const bx = minX / sgw, by = minY / sgh;
+            const bw = (maxX - minX + 1) / sgw, bh = (maxY - minY + 1) / sgh;
+            const chSpan = maxY - minY + 1, cwSpan = maxX - minX + 1;
+            // Split wide overlapping frames ONLY if a genuine internal border ridge exists
+            let splitDone = false;
+            if (bw / Math.max(0.01, bh) > 1.75 && bw > 0.65) {
+              let bestC = Math.floor((minX + maxX) / 2), bestScore = -1;
+              for (let c = minX + Math.floor(cwSpan * 0.3); c <= minX + Math.floor(cwSpan * 0.7); c++) {
+                let scCol = 0;
+                for (let r = minY; r <= maxY; r++) scCol += (cellPhoto[r][c] ? 0 : 1) + cellWhite[r][c];
+                if (scCol > bestScore) { bestScore = scCol; bestC = c; }
+              }
+              if (bestScore / chSpan >= 0.45) {
+                comps.push({ x: Math.max(0.03, bx), y: Math.max(0.03, by), w: (bestC - minX) / sgw, h: bh, area: Math.floor(count / 2), hasBorder: whitePct > 0.015, tilt: whitePct > 0.015 ? -2.2 : 0 });
+                comps.push({ x: bestC / sgw, y: Math.max(0.03, by), w: (maxX - bestC + 1) / sgw, h: bh, area: Math.floor(count / 2), hasBorder: whitePct > 0.015, tilt: whitePct > 0.015 ? 2.2 : 0 });
+                splitDone = true;
+              }
+            }
+            if (!splitDone) {
+              comps.push({
+                x: Math.max(0.03, bx),
+                y: Math.max(0.03, by),
+                w: Math.min(0.94, bw),
+                h: Math.min(0.92, bh),
+                area: count,
+                hasBorder: whitePct > 0.015,
+                tilt: whitePct > 0.015 ? (comps.length % 2 === 0 ? -2.2 : 2.2) : 0
+              });
+            }
           }
         }
       }
-      comps.sort((a, b) => b.area - a.area);
-      const detectedBoxes = comps.slice(0, 6);
+      comps.sort((a, b) => a.y - b.y || a.x - b.x);
+      const detectedBoxes = comps.slice(0, 8);
       const totalPhotoFrac = detectedBoxes.reduce((acc, b) => acc + b.w * b.h, 0);
       const fullBleedPhoto = detectedBoxes.length === 1 && totalPhotoFrac > 0.72;
 
-      // Find quietest zone for textBox
-      const zoneScores = [
-        { name: "top", x: 0.07, y: 0.06, w: 0.86, align: "center", r: [0, 0, gw, 7] },
-        { name: "bottom", x: 0.07, y: 0.64, w: 0.86, align: "left", r: [0, 19, gw, gh] },
-        { name: "left", x: 0.06, y: 0.14, w: 0.46, align: "left", r: [0, 3, 11, 20] },
-        { name: "right", x: 0.48, y: 0.14, w: 0.46, align: "left", r: [12, 3, gw, 20] }
+      // Find quietest zone that avoids detected photoBoxes
+      const candidates = [
+        { name: "top", x: 0.07, y: 0.05, w: 0.86, h: 0.22, align: "center" },
+        { name: "bottom", x: 0.07, y: 0.68, w: 0.86, h: 0.25, align: "left" },
+        { name: "left", x: 0.06, y: 0.14, w: 0.44, h: 0.65, align: "left" },
+        { name: "right", x: 0.50, y: 0.14, w: 0.44, h: 0.65, align: "left" }
       ].map((z) => {
-        let s = 0, c = 0;
-        for (let y = z.r[1]; y < z.r[3]; y++) for (let x = z.r[0]; x < z.r[2]; x++) {
-          s += cellVar[y][x]; c++;
+        let overlap = 0;
+        for (const b of detectedBoxes) {
+          const ox = Math.max(0, Math.min(z.x + z.w, b.x + b.w) - Math.max(z.x, b.x));
+          const oy = Math.max(0, Math.min(z.y + z.h, b.y + b.h) - Math.max(z.y, b.y));
+          overlap += ox * oy;
         }
-        return { ...z, score: s / Math.max(1, c) };
-      }).sort((a, b) => a.score - b.score);
+        return { ...z, overlap };
+      }).sort((a, b) => a.overlap - b.overlap);
 
       const bestTextZone = fullBleedPhoto
         ? { x: 0.07, y: 0.64, w: 0.86, align: "left", name: "bottom" }
-        : zoneScores[0];
+        : candidates[0];
 
-      // If matched to a clean preset layout, keep it; otherwise use universal ai-blueprint!
-      const useBlueprint = detectedBoxes.length >= 2 || (layout === "polaroid-frame" && detectedBoxes.length === 1);
       const blueprint = {
         fullBleedPhoto,
         textZone: bestTextZone.name,
-        photoBoxes: detectedBoxes.length ? detectedBoxes : [{ x: 0.08, y: 0.36, w: 0.84, h: 0.54, hasBorder: whitePct > 0.02, tilt: 0 }],
+        photoBoxes: detectedBoxes.length ? detectedBoxes : [{ x: 0.08, y: 0.36, w: 0.84, h: 0.54, hasBorder: whitePct > 0.015, tilt: 0 }],
         textBox: { x: bestTextZone.x, y: bestTextZone.y, w: bestTextZone.w, align: bestTextZone.align }
       };
       blueprint.code = JSON.stringify({
@@ -2026,11 +2053,11 @@ What's your favourite Sakha memory? Drop it in the comments 👇
         textBox: blueprint.textBox
       }, null, 2);
 
-      if (detectedBoxes.length >= 2 && layout !== "collage-3-polaroid" && layout !== "collage-4-grid" && layout !== "collage-2-split") {
-        layout = "ai-blueprint";
-        layoutLabel = `Scanned ${detectedBoxes.length}-Frame Blueprint`;
-        mood = `${detectedBoxes.length}-Frame Custom Layout`;
-      }
+      // Always use the live scanned ai-blueprint so Match Ref never forces an unrelated prebuilt template!
+      layout = "ai-blueprint";
+      layoutLabel = fullBleedPhoto ? "Scanned Full-Bleed Overlay" : `Scanned ${blueprint.photoBoxes.length}-Frame Blueprint`;
+      mood = fullBleedPhoto ? (isDark ? "Dark Full-Bleed" : "Full-Bleed Story") : `${blueprint.photoBoxes.length}-Frame Custom Layout`;
+      textAlign = bestTextZone.align;
 
       return { paperHex, accentHex, textHex, mutedHex, isDark, layout, layoutLabel, mood, font, fontLabel, showPoppy, poppyKey, elementLabel, textAlign, palette, refRatioLabel, targetW, targetH, blueprint };
     }
@@ -2148,7 +2175,7 @@ What's your favourite Sakha memory? Drop it in the comments 👇
         if (matchLayout) {
           s.textAlign = style.textAlign || "auto";
           if (style.blueprint) s.blueprint = JSON.parse(JSON.stringify(style.blueprint));
-          if (state.refScope === "current") {
+          if (state.refScope === "current" || style.layout === "ai-blueprint") {
             s.layout = style.layout;
           } else if (idx === state.slides.length - 1 && state.slides.length > 2 && style.layout !== "editorial-overlay") {
             s.layout = "closing-card";
