@@ -296,6 +296,7 @@
               <option value="collage-3-polaroid">Collage — 3 Tilted Polaroids + Top Quote</option>
               <option value="collage-2-split">Collage — 2 Polaroids + Top Quote</option>
               <option value="collage-4-grid">Collage — 4-Photo Grid + Top Quote</option>
+              <option value="ai-blueprint">✨ Auto-Scanned Blueprint (Any Ref Layout)</option>
               <option value="closing-card">Closing — Minimal Sakha Sign-Off</option>
             </select>
           </div>
@@ -440,6 +441,15 @@
             <button id="subDesignMd" type="button" class="py-1.5 rounded-md text-stone-600 hover:text-stone-900">DESIGN.md</button>
           </div>
 
+          <!-- Open-Source Browser AI Vision Toggle -->
+          <div class="flex items-center justify-between gap-2 rounded-lg border border-stone-200 bg-stone-50 px-2.5 py-1.5 text-[11px]">
+            <label class="inline-flex items-center gap-1.5 cursor-pointer font-medium text-stone-700">
+              <input id="chkAiVision" type="checkbox" class="rounded border-stone-300 text-[#a61c1c]" />
+              <span>🧠 Open-Source AI Vision (CLIP)</span>
+            </label>
+            <span id="aiVisionStatus" class="text-[10px] text-stone-500">Scanner Ready</span>
+          </div>
+
           <!-- Sub-panel A: Reference Image Upload -->
           <div id="boxRefImg" class="space-y-2.5">
             <label id="refDropzone" class="flex flex-col items-center justify-center gap-2 w-full p-4 rounded-xl border-2 border-dashed border-stone-300 bg-stone-50/80 hover:bg-stone-100/80 hover:border-[#a61c1c]/50 cursor-pointer transition text-center">
@@ -522,6 +532,10 @@
             <button id="btnCreateTemplateFromRef" type="button" class="w-full py-1.5 px-2.5 rounded-lg border border-stone-300 bg-white hover:bg-stone-100 text-stone-800 text-[11px] font-semibold transition flex items-center justify-center gap-1.5">
               <span>💾 Create Reusable Template from This Ref</span>
             </button>
+            <details id="dnaCodeDetails" class="rounded-lg border border-stone-200 bg-white p-2 text-[10px]">
+              <summary class="cursor-pointer font-semibold text-stone-700 select-none">{"</>"} View / Copy Generated Layout Code</summary>
+              <pre id="dnaGeneratedCode" class="mt-1.5 max-h-36 overflow-auto bg-stone-900 text-stone-100 p-2 rounded text-[10px] font-mono leading-relaxed"></pre>
+            </details>
 
             <!-- Ref Image Aspect Ratio Question Banner -->
             <div id="refRatioPrompt" class="hidden rounded-lg border border-[#a61c1c]/30 bg-[#faf6ee] p-2.5 space-y-2">
@@ -921,10 +935,19 @@ What's your favourite Sakha memory? Drop it in the comments 👇
       return slide.frames.slice(0, count);
     }
 
+    function getLayoutFrameCount(slide) {
+      if (slide.layout === "ai-blueprint" && slide.blueprint && Array.isArray(slide.blueprint.photoBoxes)) {
+        return Math.max(0, slide.blueprint.photoBoxes.length);
+      }
+      if (slide.layout === "collage-4-grid") return 4;
+      if (slide.layout === "collage-3-polaroid") return 3;
+      if (slide.layout === "collage-2-split") return 2;
+      return 1;
+    }
+
     function getActiveFrameObj(slide) {
-      const isCollage = slide.layout === "collage-3-polaroid" || slide.layout === "collage-2-split" || slide.layout === "collage-4-grid";
-      if (!isCollage || state.activeFrameIndex === 0) return null;
-      const count = slide.layout === "collage-4-grid" ? 4 : slide.layout === "collage-3-polaroid" ? 3 : 2;
+      const count = getLayoutFrameCount(slide);
+      if (count <= 1 || state.activeFrameIndex === 0) return null;
       const frames = getSlideFrames(slide, count);
       return frames[Math.min(state.activeFrameIndex, count - 1)] || null;
     }
@@ -1337,6 +1360,60 @@ What's your favourite Sakha memory? Drop it in the comments 👇
           ctx.fillStyle = state.mutedColor;
           ctx.textAlign = "center";
           ctx.fillText(slide.footer.trim(), W / 2, H - 45);
+          ctx.restore();
+        }
+      } else if (slide.layout === "ai-blueprint" && slide.blueprint) {
+        const bp = slide.blueprint;
+        const boxes = bp.photoBoxes || [];
+        const imgs = boxes.length
+          ? await Promise.all(getSlideFrames(slide, boxes.length).map((fr) => loadImage(fr.customPhoto || ASSETS[fr.photoKey])))
+          : [];
+        const frames = boxes.length ? getSlideFrames(slide, boxes.length) : [];
+        const renderedBoxes = [];
+
+        if (bp.fullBleedPhoto && imgs[0]) {
+          drawCoverImage(ctx, imgs[0], 0, 0, W, H, frames[0].zoom ?? 1, frames[0].posX ?? 50, frames[0].posY ?? 50, frames[0].rotate || 0, 0);
+          const grad = ctx.createLinearGradient(0, bp.textZone === "top" ? H * 0.6 : H * 0.3, 0, bp.textZone === "top" ? 0 : H);
+          grad.addColorStop(0, "rgba(18,16,14,0.05)");
+          grad.addColorStop(1, "rgba(14,12,10,0.86)");
+          ctx.fillStyle = grad;
+          ctx.fillRect(0, 0, W, H);
+          renderedBoxes.push({ index: 0, x: 0, y: 0, w: W, h: H });
+        } else {
+          if (slide.showPoppy && poppyImg) {
+            const px = bp.textBox && bp.textBox.x > 0.35 ? Math.round(-60 * sx) : Math.round(W - 310 * sx);
+            drawSlideElement(ctx, poppyImg, px, Math.round(40 * sy), Math.round(360 * Math.min(sx, sy)), Math.round(480 * Math.min(sx, sy)), slide);
+          }
+          boxes.forEach((b, i) => {
+            const rx = Math.round(b.x * W);
+            const ry = Math.round(b.y * H);
+            const rw = Math.round(b.w * W);
+            const rh = Math.round(b.h * H);
+            renderedBoxes.push({ index: i, x: rx, y: ry, w: rw, h: rh });
+            if (b.hasBorder) {
+              drawTiltedPolaroid(ctx, imgs[i], rx, ry, rw, rh, b.tilt || 0, frames[i], slide.photoRadius || 0);
+            } else {
+              drawPhotoCard(ctx, imgs[i], rx, ry, rw, rh, frames[i].zoom ?? 1, frames[i].posX ?? 50, frames[i].posY ?? 50, frames[i].rotate || 0, slide.photoRadius || 8);
+            }
+          });
+        }
+        if (canvas.id === "previewCanvas") window.__lastFrameBoxes = renderedBoxes.length ? renderedBoxes : [{ index: 0, x: 0, y: 0, w: W, h: H }];
+
+        // Render text in detected quiet zone
+        const tb = bp.textBox || { x: 0.08, y: 0.08, w: 0.84, align: "center" };
+        const qSlide = {
+          ...slide,
+          textAlign: slide.textAlign && slide.textAlign !== "auto" ? slide.textAlign : (tb.align || "left"),
+          textColorOverride: bp.fullBleedPhoto ? "#faf7f2" : slide.textColorOverride
+        };
+        drawTagAndQuote(ctx, qSlide, Math.round(tb.x * W), Math.round(tb.y * H), Math.round(tb.w * W), tb.align || "left");
+
+        if (slide.footer && slide.footer.trim()) {
+          ctx.save();
+          ctx.font = "500 20px 'Inter', sans-serif";
+          ctx.fillStyle = bp.fullBleedPhoto ? "rgba(255,255,255,0.85)" : state.mutedColor;
+          ctx.textAlign = "center";
+          ctx.fillText(slide.footer.trim(), W / 2, H - 34);
           ctx.restore();
         }
       } else if (slide.layout === "closing-card") {
@@ -1841,7 +1918,121 @@ What's your favourite Sakha memory? Drop it in the comments 👇
         if (ratio >= 1) { targetH = 1080; targetW = Math.round(1080 * ratio); }
         else { targetW = 1080; targetH = Math.round(1080 / ratio); }
       }
-      return { paperHex, accentHex, textHex, mutedHex, isDark, layout, layoutLabel, mood, font, fontLabel, showPoppy, poppyKey, elementLabel, textAlign, palette, refRatioLabel, targetW, targetH };
+      // --- Universal 24x30 Spatial Blueprint Scanner (segments ANY photo count & quiet text zone) ---
+      const gw = 24, gh = 30;
+      const sc = document.createElement("canvas");
+      sc.width = gw * 4; sc.height = gh * 4;
+      const sctx = sc.getContext("2d");
+      sctx.drawImage(img, 0, 0, sc.width, sc.height);
+      const sd = sctx.getImageData(0, 0, sc.width, sc.height).data;
+      const cellPhoto = Array.from({ length: gh }, () => Array(gw).fill(false));
+      const cellVar = Array.from({ length: gh }, () => Array(gw).fill(0));
+
+      for (let gy = 0; gy < gh; gy++) {
+        for (let gx = 0; gx < gw; gx++) {
+          let sum = 0, sq = 0, satSum = 0, n = 0;
+          for (let py = gy * 4; py < (gy + 1) * 4; py++) {
+            for (let px = gx * 4; px < (gx + 1) * 4; px++) {
+              const i = (py * sc.width + px) * 4;
+              const r = sd[i], g = sd[i + 1], b = sd[i + 2];
+              const lum = luminance(r, g, b);
+              sum += lum; sq += lum * lum;
+              satSum += rgbToHsl(r, g, b).s;
+              n++;
+            }
+          }
+          const m = sum / n;
+          const v = Math.max(0, sq / n - m * m);
+          const avgS = satSum / n;
+          cellVar[gy][gx] = v;
+          const isWhiteFrame = m > 0.91 && avgS < 0.1;
+          cellPhoto[gy][gx] = !isWhiteFrame && (v > 0.009 || (avgS > 0.35 && m < 0.85));
+        }
+      }
+
+      // Flood-fill connected components of photo cells
+      const visited = Array.from({ length: gh }, () => Array(gw).fill(false));
+      const comps = [];
+      for (let gy = 0; gy < gh; gy++) {
+        for (let gx = 0; gx < gw; gx++) {
+          if (!cellPhoto[gy][gx] || visited[gy][gx]) continue;
+          const stack = [[gx, gy]];
+          visited[gy][gx] = true;
+          let minX = gx, maxX = gx, minY = gy, maxY = gy, count = 0;
+          while (stack.length) {
+            const [cx, cy] = stack.pop();
+            count++;
+            if (cx < minX) minX = cx; if (cx > maxX) maxX = cx;
+            if (cy < minY) minY = cy; if (cy > maxY) maxY = cy;
+            [[1,0],[-1,0],[0,1],[0,-1]].forEach(([dx, dy]) => {
+              const nx = cx + dx, ny = cy + dy;
+              if (nx >= 0 && nx < gw && ny >= 0 && ny < gh && !visited[ny][nx] && cellPhoto[ny][nx]) {
+                visited[ny][nx] = true;
+                stack.push([nx, ny]);
+              }
+            });
+          }
+          if (count >= 12) {
+            comps.push({
+              x: Math.max(0.03, minX / gw),
+              y: Math.max(0.03, minY / gh),
+              w: Math.min(0.94, (maxX - minX + 1) / gw),
+              h: Math.min(0.92, (maxY - minY + 1) / gh),
+              area: count,
+              hasBorder: whitePct > 0.02,
+              tilt: whitePct > 0.02 ? (comps.length % 2 === 0 ? -2.2 : 2.2) : 0
+            });
+          }
+        }
+      }
+      comps.sort((a, b) => b.area - a.area);
+      const detectedBoxes = comps.slice(0, 6);
+      const totalPhotoFrac = detectedBoxes.reduce((acc, b) => acc + b.w * b.h, 0);
+      const fullBleedPhoto = detectedBoxes.length === 1 && totalPhotoFrac > 0.72;
+
+      // Find quietest zone for textBox
+      const zoneScores = [
+        { name: "top", x: 0.07, y: 0.06, w: 0.86, align: "center", r: [0, 0, gw, 7] },
+        { name: "bottom", x: 0.07, y: 0.64, w: 0.86, align: "left", r: [0, 19, gw, gh] },
+        { name: "left", x: 0.06, y: 0.14, w: 0.46, align: "left", r: [0, 3, 11, 20] },
+        { name: "right", x: 0.48, y: 0.14, w: 0.46, align: "left", r: [12, 3, gw, 20] }
+      ].map((z) => {
+        let s = 0, c = 0;
+        for (let y = z.r[1]; y < z.r[3]; y++) for (let x = z.r[0]; x < z.r[2]; x++) {
+          s += cellVar[y][x]; c++;
+        }
+        return { ...z, score: s / Math.max(1, c) };
+      }).sort((a, b) => a.score - b.score);
+
+      const bestTextZone = fullBleedPhoto
+        ? { x: 0.07, y: 0.64, w: 0.86, align: "left", name: "bottom" }
+        : zoneScores[0];
+
+      // If matched to a clean preset layout, keep it; otherwise use universal ai-blueprint!
+      const useBlueprint = detectedBoxes.length >= 2 || (layout === "polaroid-frame" && detectedBoxes.length === 1);
+      const blueprint = {
+        fullBleedPhoto,
+        textZone: bestTextZone.name,
+        photoBoxes: detectedBoxes.length ? detectedBoxes : [{ x: 0.08, y: 0.36, w: 0.84, h: 0.54, hasBorder: whitePct > 0.02, tilt: 0 }],
+        textBox: { x: bestTextZone.x, y: bestTextZone.y, w: bestTextZone.w, align: bestTextZone.align }
+      };
+      blueprint.code = JSON.stringify({
+        layout: "ai-blueprint",
+        ratio: refRatioLabel,
+        colors: { paper: paperHex, accent: accentHex, text: textHex },
+        font,
+        element: showPoppy ? poppyKey : "none",
+        photoFrames: blueprint.photoBoxes.map((b, i) => ({ frame: i + 1, x: +b.x.toFixed(2), y: +b.y.toFixed(2), w: +b.w.toFixed(2), h: +b.h.toFixed(2), tilt: b.tilt })),
+        textBox: blueprint.textBox
+      }, null, 2);
+
+      if (detectedBoxes.length >= 2 && layout !== "collage-3-polaroid" && layout !== "collage-4-grid" && layout !== "collage-2-split") {
+        layout = "ai-blueprint";
+        layoutLabel = `Scanned ${detectedBoxes.length}-Frame Blueprint`;
+        mood = `${detectedBoxes.length}-Frame Custom Layout`;
+      }
+
+      return { paperHex, accentHex, textHex, mutedHex, isDark, layout, layoutLabel, mood, font, fontLabel, showPoppy, poppyKey, elementLabel, textAlign, palette, refRatioLabel, targetW, targetH, blueprint };
     }
 
     function renderRefDnaUI(style) {
@@ -1864,6 +2055,10 @@ What's your favourite Sakha memory? Drop it in the comments 👇
         const diffRatio = Math.abs((style.targetW / style.targetH) - (state.canvasWidth / state.canvasHeight)) > 0.05;
         ratioPrompt.classList.toggle("hidden", !diffRatio);
         document.getElementById("refRatioDetected").textContent = `${style.refRatioLabel} (${style.targetW}×${style.targetH})`;
+      }
+      const codeEl = document.getElementById("dnaGeneratedCode");
+      if (codeEl && style.blueprint && style.blueprint.code) {
+        codeEl.textContent = style.blueprint.code;
       }
       const palRow = document.getElementById("dnaPaletteRow");
       const palWrap = document.getElementById("dnaPaletteSwatches");
@@ -1952,6 +2147,7 @@ What's your favourite Sakha memory? Drop it in the comments 👇
         }
         if (matchLayout) {
           s.textAlign = style.textAlign || "auto";
+          if (style.blueprint) s.blueprint = JSON.parse(JSON.stringify(style.blueprint));
           if (state.refScope === "current") {
             s.layout = style.layout;
           } else if (idx === state.slides.length - 1 && state.slides.length > 2 && style.layout !== "editorial-overlay") {
@@ -3410,7 +3606,7 @@ What's your favourite Sakha memory? Drop it in the comments 👇
       const pills = document.getElementById("framePills");
       if (!bar || !pills) return;
       const s = state.slides[state.currentIndex];
-      const count = s.layout === "collage-4-grid" ? 4 : s.layout === "collage-3-polaroid" ? 3 : s.layout === "collage-2-split" ? 2 : 1;
+      const count = getLayoutFrameCount(s);
       bar.classList.toggle("hidden", count <= 1);
       if (count <= 1) { state.activeFrameIndex = 0; return; }
       if (state.activeFrameIndex >= count) state.activeFrameIndex = 0;
@@ -3460,7 +3656,7 @@ What's your favourite Sakha memory? Drop it in the comments 👇
       const reader = new FileReader();
       reader.onload = (ev) => {
         const s = state.slides[state.currentIndex];
-        const count = s.layout === "collage-4-grid" ? 4 : s.layout === "collage-3-polaroid" ? 3 : s.layout === "collage-2-split" ? 2 : 1;
+        const count = getLayoutFrameCount(s);
         if (count <= 1 || frameIdx === 0) {
           s.customPhoto = ev.target.result;
           if (Array.isArray(s.frames) && s.frames[0]) s.frames[0].customPhoto = ev.target.result;
@@ -3485,7 +3681,7 @@ What's your favourite Sakha memory? Drop it in the comments 👇
       const frameIdx = hitTestFrame(e.clientX, e.clientY);
       state.activeFrameIndex = frameIdx;
       renderFrameSelectorBar();
-      const count = s.layout === "collage-4-grid" ? 4 : s.layout === "collage-3-polaroid" ? 3 : s.layout === "collage-2-split" ? 2 : 1;
+      const count = getLayoutFrameCount(s);
       const target = count > 1 ? getSlideFrames(s, count)[frameIdx] : s;
       draggingFrame = { frameIdx, target, count };
       dragStartX = e.clientX;
@@ -3525,7 +3721,7 @@ What's your favourite Sakha memory? Drop it in the comments 👇
         b.innerHTML = `<img src="${ASSETS[k]}" class="w-full h-full object-cover" />`;
         b.addEventListener("click", () => {
           const s = state.slides[state.currentIndex];
-          const count = s.layout === "collage-4-grid" ? 4 : s.layout === "collage-3-polaroid" ? 3 : s.layout === "collage-2-split" ? 2 : 1;
+          const count = getLayoutFrameCount(s);
           if (count <= 1 || ctxTargetFrame === 0) {
             s.photoKey = k; s.customPhoto = null;
           } else {
@@ -3555,7 +3751,7 @@ What's your favourite Sakha memory? Drop it in the comments 👇
       const reader = new FileReader();
       reader.onload = (ev) => {
         const s = state.slides[state.currentIndex];
-        const count = s.layout === "collage-4-grid" ? 4 : s.layout === "collage-3-polaroid" ? 3 : s.layout === "collage-2-split" ? 2 : 1;
+        const count = getLayoutFrameCount(s);
         if (count <= 1 || ctxTargetFrame === 0) {
           s.customPhoto = ev.target.result;
         } else {
@@ -3571,7 +3767,7 @@ What's your favourite Sakha memory? Drop it in the comments 👇
 
     function adjustCtxFrame(deltaRot, reset = false) {
       const s = state.slides[state.currentIndex];
-      const count = s.layout === "collage-4-grid" ? 4 : s.layout === "collage-3-polaroid" ? 3 : s.layout === "collage-2-split" ? 2 : 1;
+      const count = getLayoutFrameCount(s);
       const target = count > 1 ? getSlideFrames(s, count)[ctxTargetFrame] : s;
       if (reset) {
         target.zoom = 1; target.posX = 50; target.posY = 50; target.rotate = 0;
@@ -3626,6 +3822,67 @@ What's your favourite Sakha memory? Drop it in the comments 👇
       localStorage.setItem("uis_templates_v1", JSON.stringify(list));
       showToast(`Saved "${tpl.name}" to Templates (+ New Post / Templates)!`);
     });
+  })();
+  </script>
+  <!-- Optional Open-Source Browser AI Vision (Transformers.js CLIP) -->
+  <script id="openSourceAiVisionScript">
+  (function () {
+    let clipClassifier = null;
+    let loading = false;
+
+    async function ensureClip() {
+      if (clipClassifier) return clipClassifier;
+      if (loading) return null;
+      loading = true;
+      const st = document.getElementById("aiVisionStatus");
+      if (st) st.textContent = "Loading CLIP (~60MB)...";
+      try {
+        const mod = await import("https://cdn.jsdelivr.net/npm/@huggingface/transformers@3.3.3/+esm");
+        clipClassifier = await mod.pipeline("zero-shot-image-classification", "Xenova/clip-vit-base-patch32");
+        if (st) st.textContent = "CLIP Ready ✓";
+        return clipClassifier;
+      } catch (err) {
+        if (st) st.textContent = "Scanner Mode (Offline)";
+        return null;
+      } finally {
+        loading = false;
+      }
+    }
+
+    document.getElementById("chkAiVision").addEventListener("change", (e) => {
+      if (e.target.checked) ensureClip();
+      else document.getElementById("aiVisionStatus").textContent = "Scanner Ready";
+    });
+
+    // Hook into refPreviewImg updates to refine style with CLIP when enabled
+    const imgEl = document.getElementById("refPreviewImg");
+    const aiObs = new MutationObserver(async () => {
+      const chk = document.getElementById("chkAiVision");
+      if (!chk || !chk.checked || !imgEl.src || imgEl.classList.contains("hidden")) return;
+      const clf = await ensureClip();
+      if (!clf || !state.refStyle) return;
+      try {
+        const res = await clf(imgEl.src, [
+          "warm scrapbook polaroid collage with serif text",
+          "botanical watercolor floral illustration post",
+          "minimalist modern sans-serif typography poster",
+          "dark moody magazine photography overlay",
+          "handwritten cozy journal quote card"
+        ]);
+        if (res && res[0]) {
+          const top = res[0].label;
+          if (top.includes("botanical")) { state.refStyle.showPoppy = true; state.refStyle.font = "lora"; state.refStyle.fontLabel = "Lora"; state.refStyle.elementLabel = "Poppy (AI)"; }
+          else if (top.includes("minimalist")) { state.refStyle.font = "inter"; state.refStyle.fontLabel = "Inter"; state.refStyle.showPoppy = false; }
+          else if (top.includes("dark moody")) { state.refStyle.font = "playfair"; state.refStyle.fontLabel = "Playfair"; }
+          else if (top.includes("handwritten")) { state.refStyle.font = "caveat"; state.refStyle.fontLabel = "Caveat"; }
+          else if (top.includes("scrapbook")) { state.refStyle.font = "cormorant"; state.refStyle.fontLabel = "Cormorant"; }
+          state.refStyle.mood = `AI: ${top.split(" ").slice(0, 3).join(" ")}`;
+          renderRefDnaUI(state.refStyle);
+          applyExtractedStyle();
+        }
+      } catch (_) {}
+    });
+    aiObs.observe(imgEl, { attributes: true, attributeFilter: ["src"] });
   })();
   </script>
 </body>
