@@ -11,6 +11,12 @@ import {
   ZoomIn,
   ZoomOut,
   RefreshCw,
+  Smartphone,
+  Heart,
+  MessageCircle,
+  Send,
+  Bookmark,
+  X,
 } from 'lucide-react'
 import { useEditorStore } from './store/useEditorStore'
 import { SIZE_PRESETS } from './types/editor'
@@ -49,6 +55,15 @@ export default function App() {
   const [exportMenuOpen, setExportMenuOpen] = useState(false)
   const [mobilePanel, setMobilePanel] = useState<'canvas' | 'left' | 'right'>('canvas')
   const [updatingServer, setUpdatingServer] = useState(false)
+  const [instaPreviewUrl, setInstaPreviewUrl] = useState<string | null>(null)
+  const [instaCaption, setInstaCaption] = useState(
+    'Building an empire of self — warmth, intervention, and a clearer path. 🤍\n#SakhaFellowship #ExploreLearnGrow #CommunityFirst'
+  )
+
+  const openInstaPreview = () => {
+    const url = stageRef.current?.toDataURL({ pixelRatio: 0.65 }) || null
+    setInstaPreviewUrl(url)
+  }
 
   const handleSelfUpdate = async () => {
     setUpdatingServer(true)
@@ -257,6 +272,22 @@ export default function App() {
           </div>
 
           <button
+            onClick={openInstaPreview}
+            title="Preview post inside Instagram Feed"
+            className="flex items-center gap-1 bg-pink-600/90 hover:bg-pink-500 text-white text-xs px-2.5 py-1.5 rounded-md"
+          >
+            <Smartphone className="w-3.5 h-3.5" /> <span className="hidden sm:inline">Insta Preview</span>
+          </button>
+
+          <a
+            href="/sakha"
+            title="Open Classic Sakha Carousel Studio"
+            className="hidden md:flex items-center gap-1 bg-amber-600/20 hover:bg-amber-600/30 text-amber-300 border border-amber-500/30 text-xs px-2.5 py-1.5 rounded-md"
+          >
+            Classic Sakha
+          </a>
+
+          <button
             onClick={handleSelfUpdate}
             disabled={updatingServer}
             title="Pull latest updates from GitHub & restart server"
@@ -364,6 +395,61 @@ export default function App() {
         <span>{statusMessage}</span>
         <span>{width} × {height} px • 100% Free Local Vision & LaMa ONNX</span>
       </footer>
+
+      {/* Instagram Feed Preview Modal */}
+      {instaPreviewUrl && (
+        <div
+          className="fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-center justify-center p-4"
+          onClick={() => setInstaPreviewUrl(null)}
+        >
+          <div
+            className="bg-white text-slate-900 rounded-2xl max-w-sm w-full overflow-hidden shadow-2xl border border-slate-200"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="flex items-center justify-between px-3.5 py-2.5 border-b border-slate-100">
+              <div className="flex items-center gap-2.5">
+                <div className="w-8 h-8 rounded-full bg-gradient-to-tr from-amber-500 via-rose-500 to-purple-600 p-0.5">
+                  <div className="w-full h-full rounded-full bg-white flex items-center justify-center text-[11px] font-bold text-rose-700">
+                    S
+                  </div>
+                </div>
+                <div>
+                  <div className="text-xs font-semibold leading-tight">sakhafellowship</div>
+                  <div className="text-[10px] text-slate-500">Vadodara · Sakha Studio</div>
+                </div>
+              </div>
+              <button
+                onClick={() => setInstaPreviewUrl(null)}
+                className="p-1 rounded-full hover:bg-slate-100 text-slate-500"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+
+            <div className="bg-slate-100 flex items-center justify-center max-h-[58vh] overflow-hidden">
+              <img src={instaPreviewUrl} alt="Instagram Post Preview" className="w-full h-auto object-contain" />
+            </div>
+
+            <div className="p-3.5 space-y-2">
+              <div className="flex items-center justify-between text-slate-800">
+                <div className="flex items-center gap-3.5">
+                  <Heart className="w-5 h-5 text-rose-500 fill-rose-500" />
+                  <MessageCircle className="w-5 h-5" />
+                  <Send className="w-5 h-5" />
+                </div>
+                <Bookmark className="w-5 h-5" />
+              </div>
+              <div className="text-[11px] font-semibold">Liked by sakha_community and 148 others</div>
+              <textarea
+                rows={3}
+                value={instaCaption}
+                onChange={(e) => setInstaCaption(e.target.value)}
+                className="w-full text-xs text-slate-700 border border-slate-200 rounded-lg p-2 focus:outline-none focus:border-indigo-400"
+              />
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   )
 }

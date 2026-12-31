@@ -191,6 +191,11 @@ def api_delete_template(tpl_id: str):
     return {"ok": True, "id": safe_id}
 
 
+@app.get("/sakha")
+def serve_sakha_classic():
+    return FileResponse(ROOT / "index.html")
+
+
 @app.get("/")
 def serve_root():
     dist_index = DIST_DIR / "index.html"
