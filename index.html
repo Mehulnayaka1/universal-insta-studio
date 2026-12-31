@@ -51,7 +51,10 @@
           <button id="btnViewSingle" type="button" class="px-2.5 py-1 text-xs font-medium rounded-md bg-white text-stone-900 shadow-sm transition">IG Preview</button>
           <button id="btnViewGrid" type="button" class="px-2.5 py-1 text-xs font-medium rounded-md text-stone-600 hover:text-stone-900 transition"><span id="btnViewGridLabel">All 6 Slides</span></button>
         </div>
-        <button id="btnOpenLayerStudio" type="button" class="px-2.5 py-1.5 text-xs font-semibold rounded-lg border border-stone-300 bg-stone-900 hover:bg-stone-800 text-white transition flex items-center gap-1">🧩 Layer Studio (Scan &amp; PSD)</button>
+        <div class="inline-flex rounded-lg bg-stone-900 p-0.5 border border-stone-800">
+          <button id="btnOpenSlideStudio" type="button" class="px-2.5 py-1 text-xs font-semibold rounded-md text-white hover:bg-stone-800 transition">🧩 Edit Slide in Studio</button>
+          <button id="btnOpenAllStudio" type="button" class="px-2.5 py-1 text-xs font-semibold rounded-md bg-violet-600 hover:bg-violet-500 text-white transition">All Slides</button>
+        </div>
         <button id="btnOpenStyleMatch" type="button" class="px-2.5 py-1.5 text-xs font-medium rounded-lg border border-[#a61c1c]/30 bg-[#faf6ee] hover:bg-[#f3eadb] text-[#a61c1c] transition flex items-center gap-1">
           <span>✨ Match Ref</span>
         </button>
@@ -2327,6 +2330,8 @@ What's your favourite Sakha memory? Drop it in the comments 👇
       showToast("Reverted to original Sakha style");
     });
 
+    window.__sakhaGet = () => ({ state, ASSETS, renderCurrent, renderGrid, saveProjectsToStorage: typeof saveProjectsToStorage === "function" ? saveProjectsToStorage : null });
+
     // --- Curated Graphic Design Style Library (DesignX & Self-Learning Design Library Style Profiles) ---
     const STYLE_LIBRARY = [
       {
@@ -3966,60 +3971,54 @@ What's your favourite Sakha memory? Drop it in the comments 👇
   <!-- Optional Open-Source Browser AI Vision (Transformers.js CLIP) -->
   <script id="openSourceAiVisionScript">
   (function () {
-    let clipClassifier = null;
-    let loading = false;
+    const chk = document.getElementById("chkAiVision");
+    const st = document.getElementById("aiVisionStatus");
+    const imgEl = document.getElementById("refPreviewImg");
+    if (!chk || !imgEl) return;
 
-    async function ensureClip() {
-      if (clipClassifier) return clipClassifier;
-      if (loading) return null;
-      loading = true;
-      const st = document.getElementById("aiVisionStatus");
-      if (st) st.textContent = "Loading CLIP (~60MB)...";
+    async function runServerVision() {
+      if (!imgEl.src || imgEl.classList.contains("hidden")) return;
+      if (st) st.textContent = "Scanning Shapes, Fonts & Colors...";
       try {
-        const mod = await import("https://cdn.jsdelivr.net/npm/@huggingface/transformers@3.3.3/+esm");
-        clipClassifier = await mod.pipeline("zero-shot-image-classification", "Xenova/clip-vit-base-patch32");
-        if (st) st.textContent = "CLIP Ready ✓";
-        return clipClassifier;
-      } catch (err) {
-        if (st) st.textContent = "Scanner Mode (Offline)";
-        return null;
-      } finally {
-        loading = false;
+        const res = await fetch("/api/analyze", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ imageBase64: imgEl.src }),
+        });
+        const data = await res.json();
+        if (!res.ok || !data.ok) throw new Error("Vision unavailable");
+        if (typeof state !== "undefined" && state.refStyle) {
+          const textLayer = (data.layers || []).find((l) => l.type === "text");
+          const photoCount = (data.layers || []).filter((l) => l.type === "photo").length;
+          const shapeCount = (data.layers || []).filter((l) => l.type === "shape" || l.type === "button").length;
+          if (data.backgroundColor) state.refStyle.bgColor = data.backgroundColor;
+          if (data.palette && data.palette[1]) state.refStyle.accentColor = data.palette[1];
+          if (textLayer) {
+            const fam = (textLayer.fontFamily || "Inter").toLowerCase();
+            state.refStyle.font = fam.includes("playfair") ? "playfair" : fam.includes("cormorant") ? "cormorant" : fam.includes("lora") ? "lora" : fam.includes("caveat") ? "caveat" : "inter";
+            state.refStyle.fontLabel = textLayer.fontFamily || "Inter";
+          }
+          state.refStyle.mood = `AI Vision: ${photoCount} frames, ${shapeCount} shapes`;
+          if (typeof renderRefDnaUI === "function") renderRefDnaUI(state.refStyle);
+          if (typeof applyExtractedStyle === "function") applyExtractedStyle();
+        }
+        if (st) st.textContent = `Vision Ready (${(data.layers || []).length} layers)`;
+      } catch (_) {
+        if (st) st.textContent = "Scanner Ready (Local)";
       }
     }
 
-    document.getElementById("chkAiVision").addEventListener("change", (e) => {
-      if (e.target.checked) ensureClip();
-      else document.getElementById("aiVisionStatus").textContent = "Scanner Ready";
+    chk.addEventListener("change", (e) => {
+      if (e.target.checked) {
+        if (st) st.textContent = "Vision Ready ✓";
+        runServerVision();
+      } else if (st) {
+        st.textContent = "Scanner Ready";
+      }
     });
 
-    // Hook into refPreviewImg updates to refine style with CLIP when enabled
-    const imgEl = document.getElementById("refPreviewImg");
-    const aiObs = new MutationObserver(async () => {
-      const chk = document.getElementById("chkAiVision");
-      if (!chk || !chk.checked || !imgEl.src || imgEl.classList.contains("hidden")) return;
-      const clf = await ensureClip();
-      if (!clf || !state.refStyle) return;
-      try {
-        const res = await clf(imgEl.src, [
-          "warm scrapbook polaroid collage with serif text",
-          "botanical watercolor floral illustration post",
-          "minimalist modern sans-serif typography poster",
-          "dark moody magazine photography overlay",
-          "handwritten cozy journal quote card"
-        ]);
-        if (res && res[0]) {
-          const top = res[0].label;
-          if (top.includes("botanical")) { state.refStyle.showPoppy = true; state.refStyle.font = "lora"; state.refStyle.fontLabel = "Lora"; state.refStyle.elementLabel = "Poppy (AI)"; }
-          else if (top.includes("minimalist")) { state.refStyle.font = "inter"; state.refStyle.fontLabel = "Inter"; state.refStyle.showPoppy = false; }
-          else if (top.includes("dark moody")) { state.refStyle.font = "playfair"; state.refStyle.fontLabel = "Playfair"; }
-          else if (top.includes("handwritten")) { state.refStyle.font = "caveat"; state.refStyle.fontLabel = "Caveat"; }
-          else if (top.includes("scrapbook")) { state.refStyle.font = "cormorant"; state.refStyle.fontLabel = "Cormorant"; }
-          state.refStyle.mood = `AI: ${top.split(" ").slice(0, 3).join(" ")}`;
-          renderRefDnaUI(state.refStyle);
-          applyExtractedStyle();
-        }
-      } catch (_) {}
+    const aiObs = new MutationObserver(() => {
+      if (chk.checked) runServerVision();
     });
     aiObs.observe(imgEl, { attributes: true, attributeFilter: ["src"] });
   })();
@@ -4224,34 +4223,89 @@ What's your favourite Sakha memory? Drop it in the comments 👇
   (function () {
     const overlay = document.getElementById("layerStudioOverlay");
     const frame = document.getElementById("layerStudioFrame");
-    const btnOpen = document.getElementById("btnOpenLayerStudio");
+    const btnOpenSlide = document.getElementById("btnOpenSlideStudio");
+    const btnOpenAll = document.getElementById("btnOpenAllStudio");
     const btnClose = document.getElementById("btnCloseLayerStudio");
-    if (!overlay || !frame || !btnOpen || !btnClose) return;
+    if (!overlay || !frame || !btnClose) return;
 
-    btnOpen.addEventListener("click", () => {
+    let pendingPayload = null;
+
+    function slideToStudioPage(sl, idx, st, assets) {
+      const bg = st.paperColor || "#faf7f2";
+      const accent = st.accentColor || "#a61c1c";
+      const textCol = st.textColor || "#1f1916";
+      const layers = [];
+      if (sl.tag) {
+        layers.push({ id: `tag_${idx}`, type: "shape", name: "Tag Pill", x: 80, y: 80, w: 280, h: 46, rotation: 0, opacity: 1, zIndex: 1, fill: accent, cornerRadius: 23 });
+        layers.push({ id: `tagt_${idx}`, type: "text", name: "Tag Text", content: sl.tag, x: 80, y: 88, w: 280, h: 34, rotation: 0, opacity: 1, zIndex: 2, fontSize: 18, fontFamily: "Inter", fontWeight: 700, color: "#ffffff", textAlign: "center" });
+      }
+      if (sl.title) {
+        layers.push({ id: `title_${idx}`, type: "text", name: "Title", content: sl.title, x: 80, y: 155, w: 920, h: 110, rotation: 0, opacity: 1, zIndex: 3, fontSize: 68, fontFamily: "Playfair Display", fontWeight: 700, color: textCol, textAlign: "left" });
+      }
+      const photoUrl = sl.photoDataUrl || (assets && sl.photoKey ? assets[sl.photoKey] : null);
+      if (photoUrl || sl.layout !== "closing-card") {
+        layers.push({ id: `photo_${idx}`, type: "photo", name: "Photo Frame", x: 80, y: 285, w: 920, h: 580, rotation: 0, opacity: 1, zIndex: 4, imageSrc: photoUrl || undefined, hasBorder: true, borderColor: "#ffffff", cornerRadius: 16 });
+      }
+      if (sl.body || sl.subtitle) {
+        layers.push({ id: `body_${idx}`, type: "text", name: "Body Copy", content: sl.body || sl.subtitle || "", x: 80, y: 905, w: 920, h: 300, rotation: 0, opacity: 0.92, zIndex: 5, fontSize: 32, fontFamily: "Lora", fontWeight: 400, color: textCol, textAlign: "left", lineHeight: 1.45 });
+      }
+      return { id: `sakha_page_${idx}`, name: sl.label || `Slide ${idx + 1}`, backgroundColor: bg, cleanBgBase64: null, layers };
+    }
+
+    function openInStudio(allSlides) {
+      const ctx = window.__sakhaGet ? window.__sakhaGet() : null;
+      const st = ctx ? ctx.state : null;
+      const assets = ctx ? ctx.ASSETS : null;
+      const list = (st && Array.isArray(st.slides)) ? st.slides : [];
+      const curIdx = (st && typeof st.currentIndex === "number") ? st.currentIndex : 0;
+      const pages = allSlides
+        ? list.map((sl, i) => slideToStudioPage(sl, i, st, assets))
+        : (list[curIdx] ? [slideToStudioPage(list[curIdx], curIdx, st, assets)] : []);
+
+      pendingPayload = {
+        type: "sakha-load-slides",
+        width: 1080,
+        height: 1350,
+        pages,
+        activeIndex: allSlides ? curIdx : 0,
+      };
+
       if (!frame.getAttribute("src")) {
         frame.setAttribute("src", frame.getAttribute("data-src") || "/editor");
+      } else if (frame.contentWindow) {
+        frame.contentWindow.postMessage(pendingPayload, "*");
+        pendingPayload = null;
       }
       overlay.classList.remove("hidden");
-    });
+    }
 
-    btnClose.addEventListener("click", () => {
-      overlay.classList.add("hidden");
-    });
+    if (btnOpenSlide) btnOpenSlide.addEventListener("click", () => openInStudio(false));
+    if (btnOpenAll) btnOpenAll.addEventListener("click", () => openInStudio(true));
+    btnClose.addEventListener("click", () => overlay.classList.add("hidden"));
 
     window.addEventListener("message", (event) => {
-      if (!event.data || event.data.type !== "sakha-apply-layer-studio" || !event.data.dataUrl) return;
-      try {
-        if (typeof slides !== "undefined" && typeof currentSlide !== "undefined" && slides[currentSlide]) {
-          slides[currentSlide].photoDataUrl = event.data.dataUrl;
-          slides[currentSlide].layout = "full-photo";
-          if (typeof renderAll === "function") renderAll();
-          if (typeof saveProjectsToStorage === "function") saveProjectsToStorage();
+      if (!event.data) return;
+      if (event.data.type === "sakha-studio-ready" && pendingPayload && frame.contentWindow) {
+        frame.contentWindow.postMessage(pendingPayload, "*");
+        pendingPayload = null;
+        return;
+      }
+      if (event.data.type === "sakha-apply-layer-studio" && event.data.dataUrl) {
+        try {
+          const ctx = window.__sakhaGet ? window.__sakhaGet() : null;
+          if (ctx && ctx.state && ctx.state.slides && ctx.state.slides[ctx.state.currentIndex]) {
+            const sl = ctx.state.slides[ctx.state.currentIndex];
+            sl.photoDataUrl = event.data.dataUrl;
+            sl.layout = "full-photo";
+            if (ctx.state.viewMode === "grid" && ctx.renderGrid) ctx.renderGrid();
+            else if (ctx.renderCurrent) ctx.renderCurrent();
+            if (ctx.saveProjectsToStorage) ctx.saveProjectsToStorage();
+          }
+          overlay.classList.add("hidden");
+          if (typeof showToast === "function") showToast("Applied Studio design to active IG slide!");
+        } catch (err) {
+          console.error(err);
         }
-        overlay.classList.add("hidden");
-        if (typeof showToast === "function") showToast("Applied Layer Studio design to active IG slide!");
-      } catch (err) {
-        console.error(err);
       }
     });
   })();

@@ -45,6 +45,7 @@ export default function App() {
     setDrawMode,
     setAnalyzing,
     loadAnalysisResult,
+    loadProjectPages,
     exportTemplateJson,
     setTeamTemplates,
     undo,
@@ -97,16 +98,29 @@ export default function App() {
         )
       }
     } catch {
-      // offline/dev fallback
+      // offline fallback
     }
   }
 
   useEffect(() => {
     refreshTeamTemplates()
+
+    const onMessage = (event: MessageEvent) => {
+      if (!event.data || event.data.type !== 'sakha-load-slides') return
+      const { width: w, height: h, pages, activeIndex } = event.data
+      if (Array.isArray(pages) && pages.length > 0) {
+        loadProjectPages(w || 1080, h || 1350, pages, activeIndex || 0)
+      }
+    }
+    window.addEventListener('message', onMessage)
+    if (window.self !== window.top) {
+      window.parent.postMessage({ type: 'sakha-studio-ready' }, '*')
+    }
+    return () => window.removeEventListener('message', onMessage)
   }, [])
 
   const runVisionScan = async (imageBase64: string, frameCount?: number) => {
-    setAnalyzing(true, 'Scanning layout with RapidOCR + SemanticCV + LaMa ONNX...')
+    setAnalyzing(true, 'Scanning shapes, fonts, colors & LaMa ONNX...')
     try {
       const res = await fetch('/api/analyze', {
         method: 'POST',
@@ -165,25 +179,25 @@ export default function App() {
   }
 
   return (
-    <div className="h-[100dvh] w-screen flex flex-col bg-slate-950 text-slate-100 select-none overflow-hidden">
-      {/* Top Toolbar */}
-      <header className="h-14 border-b border-slate-800 bg-slate-900/95 px-2.5 flex items-center gap-2 shrink-0 overflow-x-auto">
-        <div className="flex items-center gap-2 pr-2 border-r border-slate-800 shrink-0">
-          <div className="w-7 h-7 rounded-lg bg-indigo-600 flex items-center justify-center">
+    <div className="h-[100dvh] w-screen flex flex-col bg-[#eef0f4] text-slate-800 select-none overflow-hidden">
+      {/* Clean Light Canva-style Top Toolbar */}
+      <header className="h-13 border-b border-slate-200 bg-white px-2.5 flex items-center gap-1.5 shrink-0 overflow-x-auto">
+        <div className="flex items-center gap-1.5 pr-2 border-r border-slate-200 shrink-0">
+          <div className="w-7 h-7 rounded-lg bg-gradient-to-tr from-violet-600 to-cyan-500 flex items-center justify-center">
             <Layers className="w-4 h-4 text-white" />
           </div>
-          <span className="font-semibold text-sm tracking-tight hidden md:inline">Post Template Creator</span>
+          <span className="font-semibold text-xs tracking-tight hidden xl:inline text-slate-900">Studio</span>
         </div>
 
-        {/* Upload Reference & Target Frame Count */}
-        <label className="flex items-center gap-1.5 bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-medium px-3 py-1.5 rounded-md cursor-pointer transition shrink-0">
+        {/* Scan Reference Post */}
+        <label className="flex items-center gap-1 bg-violet-600 hover:bg-violet-500 text-white text-xs font-medium px-2.5 py-1.5 rounded-lg cursor-pointer transition shrink-0 shadow-2xs">
           <Sparkles className="w-3.5 h-3.5" />
           {isAnalyzing ? 'Scanning...' : 'Scan Ref'}
           <input type="file" accept="image/png,image/jpeg,image/webp" onChange={handleUploadRef} className="hidden" />
         </label>
 
-        <div className="flex items-center gap-1 bg-slate-950 border border-slate-800 rounded-md px-2 py-1 text-xs shrink-0">
-          <span className="text-slate-400">Frames:</span>
+        <div className="flex items-center gap-1 bg-slate-50 border border-slate-200 rounded-lg px-2 py-1 text-xs shrink-0">
+          <span className="text-slate-500">Frames:</span>
           <input
             type="number"
             min={1}
@@ -191,13 +205,13 @@ export default function App() {
             placeholder="Auto"
             value={targetFrames}
             onChange={(e) => setTargetFrames(e.target.value)}
-            className="w-10 bg-transparent text-slate-100 focus:outline-none text-center"
+            className="w-9 bg-transparent text-slate-900 focus:outline-none text-center"
           />
           {refImageBase64 && (
             <button
               onClick={() => runVisionScan(refImageBase64, targetFrames ? parseInt(targetFrames, 10) : undefined)}
               title="Re-scan with target frame count"
-              className="text-indigo-400 hover:text-indigo-300"
+              className="text-violet-600 hover:text-violet-500"
             >
               <RefreshCw className="w-3.5 h-3.5" />
             </button>
@@ -211,24 +225,23 @@ export default function App() {
             const [w, h] = e.target.value.split('x').map(Number)
             if (w && h) setCanvasSize(w, h, true)
           }}
-          className="bg-slate-950 border border-slate-800 rounded-md px-2 py-1.5 text-xs text-slate-200 shrink-0"
+          className="bg-slate-50 border border-slate-200 rounded-lg px-2 py-1.5 text-xs text-slate-700 shrink-0 max-w-[140px]"
         >
           {SIZE_PRESETS.map((p) => (
             <option key={p.label} value={`${p.width}x${p.height}`}>
-              {p.label} ({p.width}×{p.height})
+              {p.width}×{p.height}
             </option>
           ))}
           {!SIZE_PRESETS.some((p) => p.width === width && p.height === height) && (
             <option value={`${width}x${height}`}>
-              Ref Size ({width}×{height})
+              {width}×{height}
             </option>
           )}
         </select>
 
-        {/* Reference Overlay Opacity QA */}
         {refImageBase64 && (
-          <div className="flex items-center gap-1.5 bg-slate-950 border border-slate-800 rounded-md px-2.5 py-1 text-xs shrink-0">
-            <span className="text-slate-400">Overlay:</span>
+          <div className="flex items-center gap-1 bg-slate-50 border border-slate-200 rounded-lg px-2 py-1 text-xs shrink-0">
+            <span className="text-slate-500">Overlay:</span>
             <input
               type="range"
               min={0}
@@ -236,9 +249,9 @@ export default function App() {
               step={0.05}
               value={refOpacity}
               onChange={(e) => setRefOpacity(Number(e.target.value))}
-              className="w-16 accent-amber-400"
+              className="w-14 accent-amber-500"
             />
-            <span className="w-8 text-right font-mono text-[11px]">{Math.round(refOpacity * 100)}%</span>
+            <span className="w-7 text-right font-mono text-[11px]">{Math.round(refOpacity * 100)}%</span>
           </div>
         )}
 
@@ -247,26 +260,28 @@ export default function App() {
             setDrawMode(!drawMode)
             setMobilePanel('canvas')
           }}
-          className={`flex items-center gap-1 text-xs px-2.5 py-1.5 rounded-md border shrink-0 ${drawMode ? 'bg-sky-600 border-sky-400 text-white' : 'bg-slate-950 border-slate-800 text-slate-300 hover:text-white'}`}
+          className={`flex items-center gap-1 text-xs px-2 py-1.5 rounded-lg border shrink-0 ${
+            drawMode ? 'bg-violet-600 border-violet-600 text-white' : 'bg-white border-slate-200 text-slate-700 hover:bg-slate-50'
+          }`}
           title="Draw a missing photo frame box on canvas"
         >
-          <SquareDashedMousePointer className="w-3.5 h-3.5" /> <span className="hidden sm:inline">Draw Box</span>
+          <SquareDashedMousePointer className="w-3.5 h-3.5" /> <span className="hidden xl:inline">Draw Box</span>
         </button>
 
-        <div className="ml-auto flex items-center gap-1.5 shrink-0">
-          <button onClick={undo} className="p-1.5 rounded hover:bg-slate-800 text-slate-300" title="Undo">
+        <div className="ml-auto flex items-center gap-1 shrink-0">
+          <button onClick={undo} className="p-1.5 rounded-lg hover:bg-slate-100 text-slate-600" title="Undo (Ctrl+Z)">
             <Undo2 className="w-4 h-4" />
           </button>
-          <button onClick={redo} className="p-1.5 rounded hover:bg-slate-800 text-slate-300" title="Redo">
+          <button onClick={redo} className="p-1.5 rounded-lg hover:bg-slate-100 text-slate-600" title="Redo (Ctrl+Shift+Z)">
             <Redo2 className="w-4 h-4" />
           </button>
 
-          <div className="hidden sm:flex items-center gap-1 bg-slate-950 border border-slate-800 rounded px-1.5 py-1 text-xs">
-            <button onClick={() => setZoom(zoom - 0.1)} className="text-slate-400 hover:text-white">
+          <div className="hidden md:flex items-center gap-1 bg-slate-50 border border-slate-200 rounded-lg px-1.5 py-1 text-xs">
+            <button onClick={() => setZoom(zoom - 0.1)} className="text-slate-500 hover:text-slate-900">
               <ZoomOut className="w-3.5 h-3.5" />
             </button>
-            <span className="w-10 text-center font-mono">{Math.round(zoom * 100)}%</span>
-            <button onClick={() => setZoom(zoom + 0.1)} className="text-slate-400 hover:text-white">
+            <span className="w-9 text-center font-mono text-slate-700">{Math.round(zoom * 100)}%</span>
+            <button onClick={() => setZoom(zoom + 0.1)} className="text-slate-500 hover:text-slate-900">
               <ZoomIn className="w-3.5 h-3.5" />
             </button>
           </div>
@@ -274,9 +289,9 @@ export default function App() {
           <button
             onClick={openInstaPreview}
             title="Preview post inside Instagram Feed"
-            className="flex items-center gap-1 bg-pink-600/90 hover:bg-pink-500 text-white text-xs px-2.5 py-1.5 rounded-md"
+            className="flex items-center gap-1 bg-pink-600 hover:bg-pink-500 text-white text-xs px-2 py-1.5 rounded-lg"
           >
-            <Smartphone className="w-3.5 h-3.5" /> <span className="hidden sm:inline">Insta Preview</span>
+            <Smartphone className="w-3.5 h-3.5" /> <span className="hidden lg:inline">IG</span>
           </button>
 
           {typeof window !== 'undefined' && window.self !== window.top && (
@@ -288,9 +303,9 @@ export default function App() {
                 }
               }}
               title="Send this design to your active IG Preview slide"
-              className="flex items-center gap-1 bg-[#a61c1c] hover:bg-[#8c1616] text-white text-xs font-semibold px-3 py-1.5 rounded-md shadow-sm"
+              className="flex items-center gap-1 bg-[#a61c1c] hover:bg-[#8c1616] text-white text-xs font-semibold px-2.5 py-1.5 rounded-lg shadow-2xs"
             >
-              Apply to IG Slide
+              Apply to IG
             </button>
           )}
 
@@ -298,34 +313,34 @@ export default function App() {
             onClick={handleSelfUpdate}
             disabled={updatingServer}
             title="Pull latest updates from GitHub & restart server"
-            className="flex items-center gap-1 bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs px-2.5 py-1.5 rounded-md disabled:opacity-50"
+            className="flex items-center gap-1 bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs px-2 py-1.5 rounded-lg disabled:opacity-50"
           >
-            <RefreshCw className={`w-3.5 h-3.5 text-sky-400 ${updatingServer ? 'animate-spin' : ''}`} />
-            <span className="hidden sm:inline">{updatingServer ? 'Updating...' : 'Update App'}</span>
+            <RefreshCw className={`w-3.5 h-3.5 text-sky-600 ${updatingServer ? 'animate-spin' : ''}`} />
           </button>
 
           <button
             onClick={handleSaveToLibrary}
-            className="flex items-center gap-1 bg-slate-800 hover:bg-slate-700 text-slate-100 text-xs px-2.5 py-1.5 rounded-md"
+            title="Save Template (Ctrl+S)"
+            className="flex items-center gap-1 bg-slate-100 hover:bg-slate-200 text-slate-800 text-xs px-2 py-1.5 rounded-lg"
           >
-            <Save className="w-3.5 h-3.5 text-emerald-400" /> <span className="hidden sm:inline">Save</span>
+            <Save className="w-3.5 h-3.5 text-emerald-600" /> <span className="hidden md:inline">Save</span>
           </button>
 
           <div className="relative">
             <button
               onClick={() => setExportMenuOpen(!exportMenuOpen)}
-              className="flex items-center gap-1 bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-medium px-3 py-1.5 rounded-md"
+              className="flex items-center gap-1 bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-medium px-3 py-1.5 rounded-lg"
             >
               <Download className="w-3.5 h-3.5" /> Export
             </button>
             {exportMenuOpen && (
-              <div className="absolute right-0 mt-1 w-44 bg-slate-900 border border-slate-700 rounded-lg shadow-xl py-1 z-50 text-xs">
+              <div className="absolute right-0 mt-1 w-44 bg-white border border-slate-200 rounded-xl shadow-xl py-1 z-50 text-xs text-slate-800">
                 <button
                   onClick={() => {
                     exportStageImage(stageRef.current, 'png', width, height)
                     setExportMenuOpen(false)
                   }}
-                  className="w-full text-left px-3 py-2 hover:bg-slate-800"
+                  className="w-full text-left px-3 py-2 hover:bg-slate-100"
                 >
                   Export PNG
                 </button>
@@ -334,7 +349,7 @@ export default function App() {
                     exportStageImage(stageRef.current, 'jpeg', width, height)
                     setExportMenuOpen(false)
                   }}
-                  className="w-full text-left px-3 py-2 hover:bg-slate-800"
+                  className="w-full text-left px-3 py-2 hover:bg-slate-100"
                 >
                   Export JPG
                 </button>
@@ -343,7 +358,7 @@ export default function App() {
                     exportLayeredPsd(width, height, backgroundColor, cleanBgBase64, layers)
                     setExportMenuOpen(false)
                   }}
-                  className="w-full text-left px-3 py-2 hover:bg-slate-800"
+                  className="w-full text-left px-3 py-2 hover:bg-slate-100"
                 >
                   Export Layered PSD
                 </button>
@@ -352,7 +367,7 @@ export default function App() {
                     exportTemplateJsonFile(exportTemplateJson('Post Template', 'Custom'))
                     setExportMenuOpen(false)
                   }}
-                  className="w-full text-left px-3 py-2 hover:bg-slate-800"
+                  className="w-full text-left px-3 py-2 hover:bg-slate-100"
                 >
                   Export template.json
                 </button>
@@ -362,51 +377,51 @@ export default function App() {
         </div>
       </header>
 
-      {/* Main Workspace (Responsive: 3-column on lg+, drawer-switched on mobile) */}
+      {/* Main Workspace */}
       <div className="relative flex-1 flex overflow-hidden">
         <div className={`${mobilePanel === 'left' ? 'flex absolute inset-0 z-30 w-full' : 'hidden'} lg:static lg:flex lg:w-auto`}>
           <LeftSidebar />
         </div>
 
-        <CanvasStage ref={stageRef} />
+        <CanvasStage ref={stageRef} onSaveShortcut={handleSaveToLibrary} />
 
-        <div className={`${mobilePanel === 'right' ? 'flex absolute inset-0 z-30 w-full justify-end bg-black/50' : 'hidden'} lg:static lg:flex lg:w-auto`}>
+        <div className={`${mobilePanel === 'right' ? 'flex absolute inset-0 z-30 w-full justify-end bg-black/30' : 'hidden'} lg:static lg:flex lg:w-auto`}>
           <RightInspector />
         </div>
       </div>
 
       {/* Mobile Bottom Navigation */}
-      <nav className="lg:hidden h-12 border-t border-slate-800 bg-slate-900 grid grid-cols-3 text-xs font-medium shrink-0">
+      <nav className="lg:hidden h-12 border-t border-slate-200 bg-white grid grid-cols-3 text-xs font-medium shrink-0">
         <button
           onClick={() => setMobilePanel('canvas')}
-          className={`flex items-center justify-center gap-1.5 ${mobilePanel === 'canvas' ? 'text-indigo-400 bg-slate-800/70' : 'text-slate-400'}`}
+          className={`flex items-center justify-center gap-1.5 ${mobilePanel === 'canvas' ? 'text-violet-700 bg-violet-50' : 'text-slate-500'}`}
         >
           Canvas
         </button>
         <button
           onClick={() => setMobilePanel(mobilePanel === 'left' ? 'canvas' : 'left')}
-          className={`flex items-center justify-center gap-1.5 ${mobilePanel === 'left' ? 'text-indigo-400 bg-slate-800/70' : 'text-slate-400'}`}
+          className={`flex items-center justify-center gap-1.5 ${mobilePanel === 'left' ? 'text-violet-700 bg-violet-50' : 'text-slate-500'}`}
         >
           Templates & Brand
         </button>
         <button
           onClick={() => setMobilePanel(mobilePanel === 'right' ? 'canvas' : 'right')}
-          className={`flex items-center justify-center gap-1.5 ${mobilePanel === 'right' ? 'text-indigo-400 bg-slate-800/70' : 'text-slate-400'}`}
+          className={`flex items-center justify-center gap-1.5 ${mobilePanel === 'right' ? 'text-violet-700 bg-violet-50' : 'text-slate-500'}`}
         >
           Layers & Edit
         </button>
       </nav>
 
       {/* Status Footer (Desktop) */}
-      <footer className="hidden lg:flex h-7 border-t border-slate-800 bg-slate-900 px-3 items-center justify-between text-[11px] text-slate-400 shrink-0">
+      <footer className="hidden lg:flex h-7 border-t border-slate-200 bg-white px-3 items-center justify-between text-[11px] text-slate-500 shrink-0">
         <span>{statusMessage}</span>
-        <span>{width} × {height} px • 100% Free Local Vision & LaMa ONNX</span>
+        <span>{width} × {height} px • Ctrl+Z / Ctrl+Shift+Z / Ctrl+S • 100% Free Local Vision & LaMa ONNX</span>
       </footer>
 
       {/* Instagram Feed Preview Modal */}
       {instaPreviewUrl && (
         <div
-          className="fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-center justify-center p-4"
+          className="fixed inset-0 z-50 bg-black/75 backdrop-blur-sm flex items-center justify-center p-4"
           onClick={() => setInstaPreviewUrl(null)}
         >
           <div
@@ -425,10 +440,7 @@ export default function App() {
                   <div className="text-[10px] text-slate-500">Vadodara · Sakha Studio</div>
                 </div>
               </div>
-              <button
-                onClick={() => setInstaPreviewUrl(null)}
-                className="p-1 rounded-full hover:bg-slate-100 text-slate-500"
-              >
+              <button onClick={() => setInstaPreviewUrl(null)} className="p-1 rounded-full hover:bg-slate-100 text-slate-500">
                 <X className="w-4 h-4" />
               </button>
             </div>
@@ -451,7 +463,7 @@ export default function App() {
                 rows={3}
                 value={instaCaption}
                 onChange={(e) => setInstaCaption(e.target.value)}
-                className="w-full text-xs text-slate-700 border border-slate-200 rounded-lg p-2 focus:outline-none focus:border-indigo-400"
+                className="w-full text-xs text-slate-700 border border-slate-200 rounded-lg p-2 focus:outline-none focus:border-violet-400"
               />
             </div>
           </div>

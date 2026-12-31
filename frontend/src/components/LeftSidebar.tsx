@@ -1,11 +1,12 @@
 import React, { useMemo, useState } from 'react'
-import { LayoutTemplate, Shapes, Palette, Search, Plus, Sparkles } from 'lucide-react'
+import { LayoutTemplate, Shapes, Type, Palette, Upload, Search, Plus, Sparkles } from 'lucide-react'
 import { ICONS } from '@/lib/assets/icon-pack'
 import { useEditorStore } from '../store/useEditorStore'
 import { getCanvixTemplates, SAKHA_TEMPLATES } from '../utils/templateAdapter'
+import { TemplateThumb } from './TemplateThumb'
 
 export function LeftSidebar() {
-  const [tab, setTab] = useState<'templates' | 'elements' | 'brand'>('templates')
+  const [tab, setTab] = useState<'templates' | 'elements' | 'text' | 'brand' | 'uploads'>('templates')
   const [cat, setCat] = useState<string>('All')
   const [query, setQuery] = useState('')
 
@@ -42,39 +43,70 @@ export function LeftSidebar() {
     return ICONS.filter((ic) => !q || ic.name.toLowerCase().includes(q) || ic.tags.some((t) => t.includes(q))).slice(0, 48)
   }, [query])
 
+  const handleUploadImage = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0]
+    if (!file) return
+    const reader = new FileReader()
+    reader.onload = () => {
+      addLayer({
+        id: `upload_${Date.now()}`,
+        type: 'photo',
+        name: file.name.slice(0, 18),
+        x: 180,
+        y: 180,
+        w: 480,
+        h: 480,
+        rotation: 0,
+        opacity: 1,
+        zIndex: layers.length + 1,
+        imageSrc: String(reader.result),
+        cornerRadius: 8,
+      })
+    }
+    reader.readAsDataURL(file)
+  }
+
+  const navItems = [
+    { id: 'templates', label: 'Templates', icon: LayoutTemplate },
+    { id: 'elements', label: 'Elements', icon: Shapes },
+    { id: 'text', label: 'Text', icon: Type },
+    { id: 'brand', label: 'Brand', icon: Palette },
+    { id: 'uploads', label: 'Uploads', icon: Upload },
+  ] as const
+
   return (
-    <aside className="w-full lg:w-72 bg-slate-900 border-r border-slate-800 flex flex-col h-full shrink-0">
-      <div className="grid grid-cols-3 border-b border-slate-800 text-xs font-medium">
-        <button
-          onClick={() => setTab('templates')}
-          className={`py-2.5 flex items-center justify-center gap-1.5 ${tab === 'templates' ? 'bg-slate-800 text-indigo-400 border-b-2 border-indigo-400' : 'text-slate-400 hover:text-slate-200'}`}
-        >
-          <LayoutTemplate className="w-3.5 h-3.5" /> Templates
-        </button>
-        <button
-          onClick={() => setTab('elements')}
-          className={`py-2.5 flex items-center justify-center gap-1.5 ${tab === 'elements' ? 'bg-slate-800 text-indigo-400 border-b-2 border-indigo-400' : 'text-slate-400 hover:text-slate-200'}`}
-        >
-          <Shapes className="w-3.5 h-3.5" /> Elements
-        </button>
-        <button
-          onClick={() => setTab('brand')}
-          className={`py-2.5 flex items-center justify-center gap-1.5 ${tab === 'brand' ? 'bg-slate-800 text-indigo-400 border-b-2 border-indigo-400' : 'text-slate-400 hover:text-slate-200'}`}
-        >
-          <Palette className="w-3.5 h-3.5" /> Brand
-        </button>
+    <aside className="w-full lg:w-[340px] bg-white border-r border-slate-200 flex h-full shrink-0 text-slate-800">
+      {/* Canva-style Far-Left Icon Rail */}
+      <div className="w-16 bg-slate-50 border-r border-slate-200 flex flex-col items-center py-3 gap-2 shrink-0">
+        {navItems.map((item) => {
+          const Icon = item.icon
+          const active = tab === item.id
+          return (
+            <button
+              key={item.id}
+              onClick={() => setTab(item.id)}
+              className={`w-12 py-2 rounded-xl flex flex-col items-center gap-1 text-[10px] font-medium transition ${
+                active ? 'bg-violet-100 text-violet-700' : 'text-slate-500 hover:bg-slate-100 hover:text-slate-900'
+              }`}
+            >
+              <Icon className="w-4 h-4" />
+              <span>{item.label}</span>
+            </button>
+          )
+        })}
       </div>
 
-      <div className="p-3 flex-1 overflow-y-auto space-y-3">
-        {tab !== 'brand' && (
+      {/* Expandable Drawer */}
+      <div className="flex-1 p-3 overflow-y-auto space-y-3">
+        {(tab === 'templates' || tab === 'elements') && (
           <div className="relative">
             <Search className="w-3.5 h-3.5 text-slate-400 absolute left-2.5 top-2.5" />
             <input
               type="text"
               value={query}
               onChange={(e) => setQuery(e.target.value)}
-              placeholder={tab === 'templates' ? 'Search 368+ templates...' : 'Search 562 icons...'}
-              className="w-full bg-slate-950 border border-slate-700 rounded-md pl-8 pr-3 py-1.5 text-xs text-slate-100 placeholder:text-slate-500 focus:outline-none focus:border-indigo-500"
+              placeholder={tab === 'templates' ? 'Search 370+ templates...' : 'Search 562 icons...'}
+              className="w-full bg-slate-50 border border-slate-200 rounded-lg pl-8 pr-3 py-1.5 text-xs text-slate-900 placeholder:text-slate-400 focus:outline-none focus:border-violet-500"
             />
           </div>
         )}
@@ -82,11 +114,13 @@ export function LeftSidebar() {
         {tab === 'templates' && (
           <>
             <div className="flex flex-wrap gap-1">
-              {categories.slice(0, 10).map((c) => (
+              {categories.slice(0, 9).map((c) => (
                 <button
                   key={c}
                   onClick={() => setCat(c)}
-                  className={`px-2 py-0.5 rounded text-[11px] border ${cat === c ? 'bg-indigo-600 border-indigo-500 text-white' : 'bg-slate-950 border-slate-800 text-slate-400 hover:text-slate-200'}`}
+                  className={`px-2 py-0.5 rounded-full text-[11px] border ${
+                    cat === c ? 'bg-violet-600 border-violet-600 text-white' : 'bg-white border-slate-200 text-slate-600 hover:border-slate-300'
+                  }`}
                 >
                   {c}
                 </button>
@@ -97,24 +131,13 @@ export function LeftSidebar() {
                 <button
                   key={tpl.id}
                   onClick={() => loadTemplate(tpl)}
-                  className="group text-left bg-slate-950 border border-slate-800 hover:border-indigo-500 rounded-lg p-2 transition"
+                  className="group text-left bg-white border border-slate-200 hover:border-violet-500 rounded-xl p-1.5 transition shadow-2xs"
                 >
-                  <div
-                    className="h-20 rounded mb-1.5 flex items-center justify-center overflow-hidden border border-white/10"
-                    style={{ background: tpl.backgroundColor || '#1e293b' }}
-                  >
-                    {tpl.thumbnail ? (
-                      <img src={tpl.thumbnail} alt={tpl.name} className="w-full h-full object-cover" />
-                    ) : (
-                      <div className="flex gap-1">
-                        {tpl.palette.slice(0, 4).map((c, i) => (
-                          <span key={i} className="w-3 h-3 rounded-full border border-white/20" style={{ background: c }} />
-                        ))}
-                      </div>
-                    )}
+                  <div className="aspect-[4/3] rounded-lg mb-1.5 overflow-hidden border border-slate-100 bg-slate-50">
+                    <TemplateThumb tpl={tpl} />
                   </div>
-                  <div className="text-[11px] font-medium text-slate-200 truncate">{tpl.name}</div>
-                  <div className="text-[10px] text-slate-500 truncate">{tpl.category} • {tpl.width}×{tpl.height}</div>
+                  <div className="text-[11px] font-medium text-slate-800 truncate">{tpl.name}</div>
+                  <div className="text-[10px] text-slate-400 truncate">{tpl.category}</div>
                 </button>
               ))}
             </div>
@@ -124,31 +147,6 @@ export function LeftSidebar() {
         {tab === 'elements' && (
           <div className="space-y-3">
             <div className="grid grid-cols-2 gap-2">
-              <button
-                onClick={() =>
-                  addLayer({
-                    id: `txt_${Date.now()}`,
-                    type: 'text',
-                    name: 'Heading',
-                    content: 'Add Heading',
-                    x: 160,
-                    y: 200,
-                    w: 600,
-                    h: 90,
-                    rotation: 0,
-                    opacity: 1,
-                    zIndex: layers.length + 1,
-                    fontSize: 56,
-                    fontFamily: 'Poppins',
-                    fontWeight: 700,
-                    color: palette[0] || '#111111',
-                    textAlign: 'left',
-                  })
-                }
-                className="flex items-center gap-1.5 bg-slate-950 hover:bg-slate-800 border border-slate-800 rounded-md px-2.5 py-2 text-xs"
-              >
-                <Plus className="w-3.5 h-3.5 text-indigo-400" /> Heading
-              </button>
               <button
                 onClick={() =>
                   addLayer({
@@ -167,9 +165,9 @@ export function LeftSidebar() {
                     cornerRadius: 12,
                   })
                 }
-                className="flex items-center gap-1.5 bg-slate-950 hover:bg-slate-800 border border-slate-800 rounded-md px-2.5 py-2 text-xs"
+                className="flex items-center gap-1.5 bg-slate-50 hover:bg-slate-100 border border-slate-200 rounded-lg px-2.5 py-2 text-xs font-medium"
               >
-                <Plus className="w-3.5 h-3.5 text-emerald-400" /> Photo Frame
+                <Plus className="w-3.5 h-3.5 text-emerald-600" /> Photo Frame
               </button>
               <button
                 onClick={() =>
@@ -184,39 +182,60 @@ export function LeftSidebar() {
                     rotation: 0,
                     opacity: 1,
                     zIndex: layers.length + 1,
-                    fill: palette[1] || '#6366f1',
+                    fill: palette[1] || '#7c3aed',
                     cornerRadius: 36,
                   })
                 }
-                className="flex items-center gap-1.5 bg-slate-950 hover:bg-slate-800 border border-slate-800 rounded-md px-2.5 py-2 text-xs"
+                className="flex items-center gap-1.5 bg-slate-50 hover:bg-slate-100 border border-slate-200 rounded-lg px-2.5 py-2 text-xs font-medium"
               >
-                <Plus className="w-3.5 h-3.5 text-amber-400" /> CTA Pill
+                <Plus className="w-3.5 h-3.5 text-amber-600" /> CTA Pill
               </button>
               <button
                 onClick={() =>
                   addLayer({
-                    id: `shape_${Date.now()}`,
+                    id: `circle_${Date.now()}`,
                     type: 'shape',
-                    name: 'Card Shape',
-                    x: 120,
-                    y: 120,
-                    w: 400,
-                    h: 300,
+                    name: 'Circle',
+                    shape: 'circle',
+                    x: 300,
+                    y: 300,
+                    w: 280,
+                    h: 280,
                     rotation: 0,
-                    opacity: 0.9,
+                    opacity: 0.95,
                     zIndex: layers.length + 1,
-                    fill: palette[3] || '#e2e8f0',
-                    cornerRadius: 16,
+                    fill: palette[2] || '#e09f5a',
                   })
                 }
-                className="flex items-center gap-1.5 bg-slate-950 hover:bg-slate-800 border border-slate-800 rounded-md px-2.5 py-2 text-xs"
+                className="flex items-center gap-1.5 bg-slate-50 hover:bg-slate-100 border border-slate-200 rounded-lg px-2.5 py-2 text-xs font-medium"
               >
-                <Plus className="w-3.5 h-3.5 text-sky-400" /> Card Box
+                <Plus className="w-3.5 h-3.5 text-pink-600" /> Circle
+              </button>
+              <button
+                onClick={() =>
+                  addLayer({
+                    id: `tri_${Date.now()}`,
+                    type: 'shape',
+                    name: 'Triangle',
+                    shape: 'triangle',
+                    x: 300,
+                    y: 300,
+                    w: 260,
+                    h: 240,
+                    rotation: 0,
+                    opacity: 0.95,
+                    zIndex: layers.length + 1,
+                    fill: palette[1] || '#a61c1c',
+                  })
+                }
+                className="flex items-center gap-1.5 bg-slate-50 hover:bg-slate-100 border border-slate-200 rounded-lg px-2.5 py-2 text-xs font-medium"
+              >
+                <Plus className="w-3.5 h-3.5 text-indigo-600" /> Triangle
               </button>
             </div>
 
-            <div className="text-[11px] font-semibold text-slate-400 uppercase tracking-wider">Offline ISC Icons (562)</div>
-            <div className="grid grid-cols-6 gap-1.5">
+            <div className="text-[11px] font-semibold text-slate-500 uppercase tracking-wider">Offline ISC Icons (562)</div>
+            <div className="grid grid-cols-5 gap-1.5">
               {filteredIcons.map((ic) => (
                 <button
                   key={ic.id}
@@ -237,9 +256,9 @@ export function LeftSidebar() {
                       fill: palette[0] || '#111111',
                     })
                   }
-                  className="p-2 bg-slate-950 hover:bg-slate-800 border border-slate-800 rounded flex items-center justify-center"
+                  className="p-2 bg-slate-50 hover:bg-violet-50 border border-slate-200 rounded-lg flex items-center justify-center"
                 >
-                  <svg viewBox="0 0 100 100" className="w-4 h-4 stroke-slate-200 fill-none" strokeWidth="7">
+                  <svg viewBox="0 0 100 100" className="w-4 h-4 stroke-slate-700 fill-none" strokeWidth="7">
                     <path d={ic.d} />
                   </svg>
                 </button>
@@ -248,21 +267,102 @@ export function LeftSidebar() {
           </div>
         )}
 
+        {tab === 'text' && (
+          <div className="space-y-2.5">
+            <button
+              onClick={() =>
+                addLayer({
+                  id: `txt_${Date.now()}`,
+                  type: 'text',
+                  name: 'Heading',
+                  content: 'Add a heading',
+                  x: 140,
+                  y: 180,
+                  w: 760,
+                  h: 100,
+                  rotation: 0,
+                  opacity: 1,
+                  zIndex: layers.length + 1,
+                  fontSize: 68,
+                  fontFamily: 'Playfair Display',
+                  fontWeight: 700,
+                  color: palette[0] || '#111111',
+                  textAlign: 'left',
+                })
+              }
+              className="w-full text-left bg-slate-50 hover:bg-slate-100 border border-slate-200 rounded-xl p-3 font-bold text-lg"
+            >
+              Add a heading
+            </button>
+            <button
+              onClick={() =>
+                addLayer({
+                  id: `sub_${Date.now()}`,
+                  type: 'text',
+                  name: 'Subheading',
+                  content: 'Add a subheading',
+                  x: 140,
+                  y: 300,
+                  w: 760,
+                  h: 70,
+                  rotation: 0,
+                  opacity: 1,
+                  zIndex: layers.length + 1,
+                  fontSize: 42,
+                  fontFamily: 'Poppins',
+                  fontWeight: 600,
+                  color: palette[0] || '#111111',
+                  textAlign: 'left',
+                })
+              }
+              className="w-full text-left bg-slate-50 hover:bg-slate-100 border border-slate-200 rounded-xl p-3 font-semibold text-sm"
+            >
+              Add a subheading
+            </button>
+            <button
+              onClick={() =>
+                addLayer({
+                  id: `body_${Date.now()}`,
+                  type: 'text',
+                  name: 'Body Text',
+                  content: 'Add a little bit of body text',
+                  x: 140,
+                  y: 400,
+                  w: 760,
+                  h: 90,
+                  rotation: 0,
+                  opacity: 0.9,
+                  zIndex: layers.length + 1,
+                  fontSize: 28,
+                  fontFamily: 'Lora',
+                  fontWeight: 400,
+                  color: palette[4] || '#334155',
+                  textAlign: 'left',
+                  lineHeight: 1.45,
+                })
+              }
+              className="w-full text-left bg-slate-50 hover:bg-slate-100 border border-slate-200 rounded-xl p-3 text-xs text-slate-600"
+            >
+              Add a little bit of body text
+            </button>
+          </div>
+        )}
+
         {tab === 'brand' && (
           <div className="space-y-4">
             <div>
-              <label className="text-xs font-medium text-slate-300 block mb-1.5">Canvas Background</label>
+              <label className="text-xs font-semibold text-slate-700 block mb-1.5">Canvas Background</label>
               <div className="flex items-center gap-2">
                 <input
                   type="color"
                   value={backgroundColor}
                   onChange={(e) => setBackground(e.target.value)}
-                  className="w-9 h-8 rounded bg-transparent cursor-pointer"
+                  className="w-9 h-8 rounded cursor-pointer border border-slate-200"
                 />
-                <span className="text-xs font-mono text-slate-400">{backgroundColor}</span>
+                <span className="text-xs font-mono text-slate-500">{backgroundColor}</span>
                 <button
                   onClick={() => setBackground(backgroundColor, null)}
-                  className="ml-auto text-[11px] text-rose-400 hover:underline"
+                  className="ml-auto text-[11px] text-rose-600 hover:underline"
                 >
                   Clear BG Photo
                 </button>
@@ -270,8 +370,8 @@ export function LeftSidebar() {
             </div>
 
             <div>
-              <label className="text-xs font-medium text-slate-300 block mb-1.5">
-                Global Brand Palette (edit to swap all matching layers)
+              <label className="text-xs font-semibold text-slate-700 block mb-1.5">
+                Global Brand Palette
               </label>
               <div className="flex gap-2">
                 {palette.map((color, idx) => (
@@ -284,15 +384,15 @@ export function LeftSidebar() {
                       next[idx] = e.target.value
                       applyBrandPalette(next)
                     }}
-                    className="w-9 h-9 rounded border border-slate-700 cursor-pointer"
+                    className="w-9 h-9 rounded-lg border border-slate-200 cursor-pointer"
                   />
                 ))}
               </div>
             </div>
 
             <div className="space-y-1.5">
-              <div className="text-[11px] font-semibold text-slate-400 uppercase tracking-wider flex items-center gap-1">
-                <Sparkles className="w-3 h-3 text-amber-400" /> Quick Brand Presets
+              <div className="text-[11px] font-semibold text-slate-500 uppercase tracking-wider flex items-center gap-1">
+                <Sparkles className="w-3 h-3 text-amber-500" /> Sakha Style Profiles
               </div>
               {[
                 { name: 'Sakha Warm Botanical', colors: ['#1f1916', '#a61c1c', '#d97706', '#faf7f2', '#5c4d42'] },
@@ -305,17 +405,29 @@ export function LeftSidebar() {
                 <button
                   key={p.name}
                   onClick={() => applyBrandPalette(p.colors)}
-                  className="w-full flex items-center justify-between bg-slate-950 hover:bg-slate-800 border border-slate-800 rounded px-2.5 py-2 text-xs"
+                  className="w-full flex items-center justify-between bg-slate-50 hover:bg-slate-100 border border-slate-200 rounded-lg px-2.5 py-2 text-xs"
                 >
-                  <span>{p.name}</span>
+                  <span className="font-medium text-slate-700">{p.name}</span>
                   <div className="flex gap-1">
                     {p.colors.map((c, i) => (
-                      <span key={i} className="w-3.5 h-3.5 rounded-full border border-white/20" style={{ background: c }} />
+                      <span key={i} className="w-3.5 h-3.5 rounded-full border border-slate-300" style={{ background: c }} />
                     ))}
                   </div>
                 </button>
               ))}
             </div>
+          </div>
+        )}
+
+        {tab === 'uploads' && (
+          <div className="space-y-3">
+            <label className="w-full flex items-center justify-center gap-2 bg-violet-600 hover:bg-violet-500 text-white text-xs font-semibold py-2.5 rounded-xl cursor-pointer shadow-xs">
+              <Upload className="w-4 h-4" /> Upload Photo / Logo
+              <input type="file" accept="image/*" onChange={handleUploadImage} className="hidden" />
+            </label>
+            <p className="text-[11px] text-slate-500">
+              Tip: You can also drag and drop any image file straight onto a photo frame on the canvas!
+            </p>
           </div>
         )}
       </div>

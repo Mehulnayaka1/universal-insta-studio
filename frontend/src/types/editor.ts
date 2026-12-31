@@ -1,5 +1,14 @@
 export type LayerType = 'text' | 'photo' | 'shape' | 'button' | 'logo' | 'icon'
 
+export type BlendMode =
+  | 'source-over'
+  | 'multiply'
+  | 'screen'
+  | 'overlay'
+  | 'darken'
+  | 'lighten'
+  | 'soft-light'
+
 export interface StudioLayer {
   id: string
   type: LayerType
@@ -14,6 +23,14 @@ export interface StudioLayer {
   locked?: boolean
   hidden?: boolean
   confidence?: number
+  // Effects & Blending
+  blendMode?: BlendMode
+  shadowEnabled?: boolean
+  shadowColor?: string
+  shadowBlur?: number
+  shadowOffsetX?: number
+  shadowOffsetY?: number
+  shadowOpacity?: number
   // Text properties
   content?: string
   fontSize?: number
@@ -25,7 +42,7 @@ export interface StudioLayer {
   lineHeight?: number
   letterSpacing?: number
   // Shape / Button / Frame properties
-  shape?: 'rect' | 'circle' | 'rounded-rect'
+  shape?: 'rect' | 'circle' | 'rounded-rect' | 'triangle'
   fill?: string
   stroke?: string
   strokeWidth?: number
@@ -35,8 +52,16 @@ export interface StudioLayer {
   // Image / Photo / Logo properties
   imageSrc?: string
   cropBase64?: string
-  // Icon path (SVG path data in 100x100 or 24x24 box)
+  // Icon path (SVG path data in 100x100 box)
   svgPath?: string
+}
+
+export interface StudioPage {
+  id: string
+  name: string
+  backgroundColor: string
+  cleanBgBase64: string | null
+  layers: StudioLayer[]
 }
 
 export interface StudioTemplate {
@@ -50,6 +75,7 @@ export interface StudioTemplate {
   cleanBgBase64?: string | null
   palette: string[]
   layers: StudioLayer[]
+  pages?: StudioPage[]
   thumbnail?: string | null
   source?: 'canvix' | 'sakha' | 'team'
 }
