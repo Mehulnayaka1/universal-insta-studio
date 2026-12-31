@@ -1447,11 +1447,17 @@ What's your favourite Sakha memory? Drop it in the comments 👇
       ctx.drawImage(img, 0, 0, cw, ch);
       const data = ctx.getImageData(0, 0, cw, ch).data;
 
-      // Sample border pixels (for background/paper tone) and region variance (for layout detection)
+      // Sample border pixels, 4 quadrants, top/bottom edges, and center region for accurate layout matching
       let bgR = 0, bgG = 0, bgB = 0, bgN = 0;
-      let topLumSum = 0, topLumSq = 0, topN = 0;
-      let botLumSum = 0, botLumSq = 0, botN = 0;
-      let borderLumSum = 0, borderLumSq = 0;
+      const stats = () => ({ sum: 0, sq: 0, n: 0 });
+      const top = stats(), bot = stats(), border = stats(), topEdge = stats(), botEdge = stats(), center = stats();
+      const qTL = stats(), qTR = stats(), qBL = stats(), qBR = stats();
+      const add = (st, v) => { st.sum += v; st.sq += v * v; st.n++; };
+      const variance = (st) => {
+        if (!st.n) return 0;
+        const m = st.sum / st.n;
+        return Math.max(0, st.sq / st.n - m * m);
+      };
       const accentBins = {};
 
       for (let y = 0; y < ch; y++) {
@@ -1464,11 +1470,19 @@ What's your favourite Sakha memory? Drop it in the comments 👇
           const isBorder = x < 10 || x >= cw - 10 || y < 10 || y >= ch - 10;
           if (isBorder) {
             bgR += r; bgG += g; bgB += b; bgN++;
-            borderLumSum += lum;
-            borderLumSq += lum * lum;
+            add(border, lum);
           }
-          if (y < ch / 2) { topLumSum += lum; topLumSq += lum * lum; topN++; }
-          else { botLumSum += lum; botLumSq += lum * lum; botN++; }
+          if (y < 12) add(topEdge, lum);
+          if (y >= ch - 12) add(botEdge, lum);
+          if (x >= cw * 0.28 && x <= cw * 0.72 && y >= ch * 0.25 && y <= ch * 0.72) add(center, lum);
+
+          if (y < ch / 2) {
+            add(top, lum);
+            if (x < cw / 2) add(qTL, lum); else add(qTR, lum);
+          } else {
+            add(bot, lum);
+            if (x < cw / 2) add(qBL, lum); else add(qBR, lum);
+          }
 
           // Vivid mid-tone pixels for accent extraction
           if (s > 0.28 && l > 0.18 && l < 0.72) {
@@ -1484,23 +1498,23 @@ What's your favourite Sakha memory? Drop it in the comments 👇
       bgR /= Math.max(1, bgN);
       bgG /= Math.max(1, bgN);
       bgB /= Math.max(1, bgN);
-      const borderMean = borderLumSum / Math.max(1, bgN);
-      const borderVar = Math.max(0, borderLumSq / Math.max(1, bgN) - borderMean * borderMean);
-      const topMean = topLumSum / Math.max(1, topN);
-      const topVar = Math.max(0, topLumSq / Math.max(1, topN) - topMean * topMean);
-      const botMean = botLumSum / Math.max(1, botN);
-      const botVar = Math.max(0, botLumSq / Math.max(1, botN) - botMean * botMean);
+      const borderMean = border.sum / Math.max(1, border.n);
+      const borderVar = variance(border);
+      const topEdgeVar = variance(topEdge);
+      const botEdgeVar = variance(botEdge);
+      const topVar = variance(top);
+      const botVar = variance(bot);
+      const centerVar = variance(center);
+      const tlVar = variance(qTL), trVar = variance(qTR);
 
       const isDark = borderMean < 0.44;
       let paperHex = rgbToHex(bgR, bgG, bgB);
       if (borderVar > 0.032) {
-        // Full-bleed photo post: pick a clean dark/light surface instead of muddy average
         paperHex = borderMean < 0.48 ? "#161514" : "#f7f3ec";
       }
       const textHex = isDark ? "#faf7f2" : "#1d1b18";
       const mutedHex = isDark ? "#c8c0b4" : "#6e655b";
 
-      // Rank top accent clusters for a 5-color palette
       const sortedAccents = Object.entries(accentBins)
         .sort((a, b) => b[1] - a[1])
         .slice(0, 5)
@@ -1510,7 +1524,6 @@ What's your favourite Sakha memory? Drop it in the comments 👇
         });
 
       let accentHex = sortedAccents[0] || (isDark ? "#e09f5a" : "#a61c1c");
-      // Ensure accent has readable contrast against paperHex
       const ac = accentHex.match(/\w\w/g).map((h) => parseInt(h, 16));
       const acHsl = rgbToHsl(ac[0], ac[1], ac[2]);
       if (isDark && acHsl.l < 0.48) {
@@ -1520,53 +1533,71 @@ What's your favourite Sakha memory? Drop it in the comments 👇
       }
       const palette = [paperHex, accentHex, ...sortedAccents.filter((c) => c !== accentHex && c !== paperHex)].slice(0, 5);
 
-      // Detect layout style from spatial variance
+      // Smart 7-layout detection from spatial & edge variance
       let layout = "poppy-left-photo-bottom";
-      let layoutLabel = "Story · Poppy + Bottom Photo";
+      let layoutLabel = "Quote Top-Right · Photo Bottom";
       let mood = "Warm Editorial";
       let font = "lora";
       let fontLabel = "Lora";
       let showPoppy = !isDark;
+      let textAlign = "auto";
 
-      if (borderVar > 0.032) {
-        // High variance along outer edges => full-bleed photo post
+      if (topEdgeVar > 0.022 && botEdgeVar > 0.022 && borderVar > 0.026) {
         layout = "editorial-overlay";
         layoutLabel = "Full-Bleed Magazine Overlay";
         mood = isDark ? "Dark Moody Editorial" : "Full-Bleed Photo Story";
         font = "playfair";
         fontLabel = "Playfair";
         showPoppy = false;
-      } else if (isDark) {
-        layout = "polaroid-frame";
-        layoutLabel = "Dark Framed Card";
-        mood = "Dark Minimalist";
-        font = "inter";
-        fontLabel = "Inter";
+        textAlign = "left";
+      } else if (topEdgeVar > 0.022 && botEdgeVar < 0.015 && topVar > botVar * 1.55) {
+        layout = "wave-cover";
+        layoutLabel = "Top Photo + Wave Banner";
+        mood = "Editorial Wave Cover";
+        font = "lora";
+        fontLabel = "Lora";
         showPoppy = false;
-      } else if (topVar > botVar * 1.45) {
-        layout = "photo-top-poppy-right";
-        layoutLabel = "Photo Top · Quote Bottom";
-        mood = "Scrapbook Botanical";
+        textAlign = "center";
+      } else if (borderVar < 0.012 && topVar < 0.018 && botVar < 0.018) {
+        layout = "closing-card";
+        layoutLabel = "Minimal Centered Card";
+        mood = isDark ? "Noir Minimal" : "Clean Typographic";
         font = "cormorant";
         fontLabel = "Cormorant";
-        showPoppy = true;
-      } else if (botVar > topVar * 1.45) {
-        layout = "poppy-left-photo-bottom";
-        layoutLabel = "Quote Top · Photo Bottom";
+        showPoppy = !isDark;
+        textAlign = "center";
+      } else if (topVar > botVar * 1.32) {
+        layout = "photo-top-poppy-right";
+        layoutLabel = "Photo Top · Quote Bottom";
+        mood = isDark ? "Dark Photo Top" : "Scrapbook Botanical";
+        font = "cormorant";
+        fontLabel = "Cormorant";
+        showPoppy = !isDark;
+        textAlign = "left";
+      } else if (botVar > topVar * 1.32) {
+        if (trVar > tlVar * 1.15) {
+          layout = "poppy-right-photo-bottom";
+          layoutLabel = "Quote Top-Left · Photo Bottom";
+        } else {
+          layout = "poppy-left-photo-bottom";
+          layoutLabel = "Quote Top-Right · Photo Bottom";
+        }
         mood = "Warm Editorial";
         font = "lora";
         fontLabel = "Lora";
-        showPoppy = true;
+        showPoppy = !isDark;
+        textAlign = "left";
       } else {
         layout = "polaroid-frame";
-        layoutLabel = "Framed Polaroid Card";
-        mood = "Clean Minimalist";
-        font = "inter";
-        fontLabel = "Inter";
+        layoutLabel = isDark ? "Dark Framed Card" : "Framed Polaroid Card";
+        mood = isDark ? "Dark Minimalist" : "Clean Minimalist";
+        font = centerVar > 0.02 ? "playfair" : "inter";
+        fontLabel = centerVar > 0.02 ? "Playfair" : "Inter";
         showPoppy = false;
+        textAlign = "left";
       }
 
-      return { paperHex, accentHex, textHex, mutedHex, isDark, layout, layoutLabel, mood, font, fontLabel, showPoppy, palette };
+      return { paperHex, accentHex, textHex, mutedHex, isDark, layout, layoutLabel, mood, font, fontLabel, showPoppy, textAlign, palette };
     }
 
     function renderRefDnaUI(style) {
@@ -1634,16 +1665,21 @@ What's your favourite Sakha memory? Drop it in the comments 👇
       targetIndices.forEach((idx) => {
         const s = state.slides[idx];
         if (matchColors) {
+          delete s.textColorOverride;
+          delete s.accentColorOverride;
+          delete s.bgColorOverride;
           s.font = style.font;
-          s.showPoppy = idx === 0 ? false : style.showPoppy;
+          s.showPoppy = idx === 0 && style.layout === "wave-cover" ? false : style.showPoppy;
         }
         if (matchLayout) {
-          if (idx === 0 && state.refScope === "all") {
-            s.layout = style.layout === "editorial-overlay" ? "editorial-overlay" : "wave-cover";
-          } else if (idx === state.slides.length - 1 && state.refScope === "all") {
+          s.textAlign = style.textAlign || "auto";
+          if (state.refScope === "current") {
+            s.layout = style.layout;
+          } else if (idx === state.slides.length - 1 && state.slides.length > 2 && style.layout !== "editorial-overlay") {
             s.layout = "closing-card";
+          } else if (idx === 0 && style.layout === "poppy-left-photo-bottom") {
+            s.layout = "wave-cover";
           } else {
-            // Alternate left/right naturally for multi-slide carousels
             if (style.layout === "poppy-left-photo-bottom" && idx % 2 === 0) {
               s.layout = "poppy-right-photo-bottom";
             } else {
