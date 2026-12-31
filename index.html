@@ -293,6 +293,9 @@
               <option value="poppy-right-photo-bottom">Story — Quote Left + Poppy Right + Photo Bottom</option>
               <option value="editorial-overlay">Magazine — Full-Bleed Photo + Gradient Overlay</option>
               <option value="polaroid-frame">Scrapbook — Framed Photo Card + Clean Quote</option>
+              <option value="collage-3-polaroid">Collage — 3 Tilted Polaroids + Top Quote</option>
+              <option value="collage-2-split">Collage — 2 Polaroids + Top Quote</option>
+              <option value="collage-4-grid">Collage — 4-Photo Grid + Top Quote</option>
               <option value="closing-card">Closing — Minimal Sakha Sign-Off</option>
             </select>
           </div>
@@ -305,6 +308,13 @@
 
         <!-- Tab 2: Photo & Element Controls -->
         <div id="panelPhoto" class="p-4 space-y-3.5 hidden">
+          <div id="frameSelectorBar" class="hidden rounded-xl border border-[#a61c1c]/25 bg-[#faf6ee] p-2 space-y-1.5">
+            <div class="flex items-center justify-between text-[11px]">
+              <span class="font-semibold text-[#a61c1c]">Editing Collage Frame</span>
+              <span class="text-[10px] text-stone-500">Tip: Right-click or drag on canvas</span>
+            </div>
+            <div id="framePills" class="flex flex-wrap gap-1.5"></div>
+          </div>
           <div>
             <div class="flex items-center justify-between mb-1.5">
               <label class="text-xs font-medium text-stone-700">Select or Replace Photo</label>
@@ -507,6 +517,10 @@
               </div>
               <div id="dnaPaletteSwatches" class="flex items-center gap-1.5"></div>
             </div>
+
+            <button id="btnCreateTemplateFromRef" type="button" class="w-full py-1.5 px-2.5 rounded-lg border border-stone-300 bg-white hover:bg-stone-100 text-stone-800 text-[11px] font-semibold transition flex items-center justify-center gap-1.5">
+              <span>💾 Create Reusable Template from This Ref</span>
+            </button>
 
             <!-- Ref Image Aspect Ratio Question Banner -->
             <div id="refRatioPrompt" class="hidden rounded-lg border border-[#a61c1c]/30 bg-[#faf6ee] p-2.5 space-y-2">
@@ -716,6 +730,7 @@ What's your favourite Sakha memory? Drop it in the comments 👇
       canvasWidth: 1080,
       canvasHeight: 1350,
       ratioKey: "4:5",
+      activeFrameIndex: 0,
       viewMode: "single"
     };
 
@@ -882,6 +897,60 @@ What's your favourite Sakha memory? Drop it in the comments 👇
       );
     }
 
+    const PRESET_PHOTO_CYCLE = ["cover", "sessions", "unsung", "village", "meetups"];
+
+    function getSlideFrames(slide, count) {
+      if (!Array.isArray(slide.frames)) slide.frames = [];
+      // Frame 0 mirrors main slide photo
+      slide.frames[0] = {
+        photoKey: slide.photoKey || "cover",
+        customPhoto: slide.customPhoto || null,
+        zoom: slide.zoom ?? 1,
+        posX: slide.posX ?? 50,
+        posY: slide.posY ?? 50,
+        rotate: slide.photoRotate ?? 0
+      };
+      for (let i = 1; i < count; i++) {
+        if (!slide.frames[i]) {
+          const baseIdx = Math.max(0, PRESET_PHOTO_CYCLE.indexOf(slide.photoKey || "cover"));
+          const key = PRESET_PHOTO_CYCLE[(baseIdx + i) % PRESET_PHOTO_CYCLE.length];
+          slide.frames[i] = { photoKey: key, customPhoto: null, zoom: 1.0, posX: 50, posY: 50, rotate: 0 };
+        }
+      }
+      return slide.frames.slice(0, count);
+    }
+
+    function getActiveFrameObj(slide) {
+      const isCollage = slide.layout === "collage-3-polaroid" || slide.layout === "collage-2-split" || slide.layout === "collage-4-grid";
+      if (!isCollage || state.activeFrameIndex === 0) return null;
+      const count = slide.layout === "collage-4-grid" ? 4 : slide.layout === "collage-3-polaroid" ? 3 : 2;
+      const frames = getSlideFrames(slide, count);
+      return frames[Math.min(state.activeFrameIndex, count - 1)] || null;
+    }
+
+    function drawTiltedPolaroid(ctx, img, x, y, w, h, tiltDeg, frameObj, radius = 0) {
+      const pad = Math.round(Math.min(w, h) * 0.042);
+      const cx = x + w / 2;
+      const cy = y + h / 2;
+      ctx.save();
+      ctx.translate(cx, cy);
+      ctx.rotate(((tiltDeg + (frameObj.rotate || 0)) * Math.PI) / 180);
+      ctx.shadowColor = "rgba(25, 18, 12, 0.18)";
+      ctx.shadowBlur = 26;
+      ctx.shadowOffsetX = 4;
+      ctx.shadowOffsetY = 12;
+      ctx.fillStyle = "#ffffff";
+      roundedRectPath(ctx, -w / 2, -h / 2, w, h, radius);
+      ctx.fill();
+      ctx.restore();
+
+      ctx.save();
+      ctx.translate(cx, cy);
+      ctx.rotate(((tiltDeg + (frameObj.rotate || 0)) * Math.PI) / 180);
+      drawCoverImage(ctx, img, -w / 2 + pad, -h / 2 + pad, w - pad * 2, h - pad * 2, frameObj.zoom ?? 1, frameObj.posX ?? 50, frameObj.posY ?? 50, 0, Math.max(0, radius - 4));
+      ctx.restore();
+    }
+
     function drawPhotoCard(ctx, img, x, y, w, h, zoom, posX, posY, rotDeg = 0, radius = 0) {
       ctx.save();
       ctx.shadowColor = "rgba(35, 25, 18, 0.14)";
@@ -965,6 +1034,9 @@ What's your favourite Sakha memory? Drop it in the comments 👇
       if (canvas.height !== H) canvas.height = H;
       const ctx = canvas.getContext("2d");
       ctx.clearRect(0, 0, W, H);
+      if (canvas.id === "previewCanvas") {
+        window.__lastFrameBoxes = [{ index: 0, x: 0, y: 0, w: W, h: H }];
+      }
       // Scale virtual 1080x1350 coordinate space cleanly for any aspect ratio
       const sx = W / 1080;
       const sy = H / 1350;
@@ -1181,6 +1253,83 @@ What's your favourite Sakha memory? Drop it in the comments 👇
           ctx.fillStyle = state.mutedColor;
           ctx.textAlign = "left";
           ctx.fillText(slide.footer.trim(), framePad + 6, H - 55);
+          ctx.restore();
+        }
+      } else if (slide.layout === "collage-3-polaroid") {
+        // Centered top editorial quote + 3 tilted white-bordered Polaroids (matches Photo_from_Mehul.jpg)
+        const frames = getSlideFrames(slide, 3);
+        const imgs = await Promise.all(frames.map((fr) => loadImage(fr.customPhoto || ASSETS[fr.photoKey])));
+        const qSlide = { ...slide, showTag: false, textAlign: slide.textAlign && slide.textAlign !== "auto" ? slide.textAlign : "center" };
+        drawTagAndQuote(ctx, qSlide, Math.round(90 * sx), Math.round(82 * sy), Math.round(900 * sx), "center");
+
+        // Short centered ink divider line
+        ctx.save();
+        ctx.strokeStyle = slideText;
+        ctx.lineWidth = 4;
+        ctx.beginPath();
+        ctx.moveTo(W / 2 - 22, Math.round(245 * sy));
+        ctx.lineTo(W / 2 + 22, Math.round(245 * sy));
+        ctx.stroke();
+        ctx.restore();
+
+        const boxes = [
+          { index: 0, x: Math.round(56 * sx), y: Math.round(295 * sy), w: Math.round(510 * sx), h: Math.round(355 * sy), tilt: -3.4 },
+          { index: 1, x: Math.round(495 * sx), y: Math.round(388 * sy), w: Math.round(525 * sx), h: Math.round(365 * sy), tilt: 3.1 },
+          { index: 2, x: Math.round(150 * sx), y: Math.round(742 * sy), w: Math.round(745 * sx), h: Math.round(485 * sy), tilt: 2.2 }
+        ];
+        boxes.forEach((b, i) => drawTiltedPolaroid(ctx, imgs[i], b.x, b.y, b.w, b.h, b.tilt, frames[i], slide.photoRadius || 0));
+        if (canvas.id === "previewCanvas") window.__lastFrameBoxes = boxes;
+
+        if (slide.footer && slide.footer.trim()) {
+          ctx.save();
+          ctx.font = "500 20px 'Inter', sans-serif";
+          ctx.fillStyle = state.mutedColor;
+          ctx.textAlign = "center";
+          ctx.fillText(slide.footer.trim(), W / 2, H - 34);
+          ctx.restore();
+        }
+      } else if (slide.layout === "collage-2-split") {
+        const frames = getSlideFrames(slide, 2);
+        const imgs = await Promise.all(frames.map((fr) => loadImage(fr.customPhoto || ASSETS[fr.photoKey])));
+        const qSlide = { ...slide, textAlign: slide.textAlign && slide.textAlign !== "auto" ? slide.textAlign : "center" };
+        drawTagAndQuote(ctx, qSlide, Math.round(90 * sx), Math.round(80 * sy), Math.round(900 * sx), "center");
+
+        const boxes = [
+          { index: 0, x: Math.round(62 * sx), y: Math.round(420 * sy), w: Math.round(465 * sx), h: Math.round(620 * sy), tilt: -2.4 },
+          { index: 1, x: Math.round(552 * sx), y: Math.round(460 * sy), w: Math.round(465 * sx), h: Math.round(620 * sy), tilt: 2.4 }
+        ];
+        boxes.forEach((b, i) => drawTiltedPolaroid(ctx, imgs[i], b.x, b.y, b.w, b.h, b.tilt, frames[i], slide.photoRadius || 0));
+        if (canvas.id === "previewCanvas") window.__lastFrameBoxes = boxes;
+
+        if (slide.footer && slide.footer.trim()) {
+          ctx.save();
+          ctx.font = "500 22px 'Inter', sans-serif";
+          ctx.fillStyle = state.mutedColor;
+          ctx.textAlign = "center";
+          ctx.fillText(slide.footer.trim(), W / 2, H - 55);
+          ctx.restore();
+        }
+      } else if (slide.layout === "collage-4-grid") {
+        const frames = getSlideFrames(slide, 4);
+        const imgs = await Promise.all(frames.map((fr) => loadImage(fr.customPhoto || ASSETS[fr.photoKey])));
+        const qSlide = { ...slide, textAlign: slide.textAlign && slide.textAlign !== "auto" ? slide.textAlign : "center" };
+        drawTagAndQuote(ctx, qSlide, Math.round(90 * sx), Math.round(64 * sy), Math.round(900 * sx), "center");
+
+        const boxes = [
+          { index: 0, x: Math.round(66 * sx), y: Math.round(360 * sy), w: Math.round(455 * sx), h: Math.round(415 * sy), tilt: -1.5 },
+          { index: 1, x: Math.round(558 * sx), y: Math.round(360 * sy), w: Math.round(455 * sx), h: Math.round(415 * sy), tilt: 1.5 },
+          { index: 2, x: Math.round(66 * sx), y: Math.round(805 * sy), w: Math.round(455 * sx), h: Math.round(415 * sy), tilt: 1.2 },
+          { index: 3, x: Math.round(558 * sx), y: Math.round(805 * sy), w: Math.round(455 * sx), h: Math.round(415 * sy), tilt: -1.2 }
+        ];
+        boxes.forEach((b, i) => drawTiltedPolaroid(ctx, imgs[i], b.x, b.y, b.w, b.h, b.tilt, frames[i], slide.photoRadius || 0));
+        if (canvas.id === "previewCanvas") window.__lastFrameBoxes = boxes;
+
+        if (slide.footer && slide.footer.trim()) {
+          ctx.save();
+          ctx.font = "500 22px 'Inter', sans-serif";
+          ctx.fillStyle = state.mutedColor;
+          ctx.textAlign = "center";
+          ctx.fillText(slide.footer.trim(), W / 2, H - 45);
           ctx.restore();
         }
       } else if (slide.layout === "closing-card") {
@@ -1531,7 +1680,24 @@ What's your favourite Sakha memory? Drop it in the comments 👇
       const topVar = variance(top);
       const botVar = variance(bot);
       const centerVar = variance(center);
-      const tlVar = variance(qTL), trVar = variance(qTR);
+      const tlVar = variance(qTL), trVar = variance(qTR), blVar = variance(qBL), brVar = variance(qBR);
+      const regVar = (x0, y0, x1, y1) => {
+        const st = stats();
+        for (let y = y0; y < y1; y++) for (let x = x0; x < x1; x++) {
+          const idx = (y * cw + x) * 4;
+          add(st, luminance(data[idx], data[idx+1], data[idx+2]));
+        }
+        return variance(st);
+      };
+      const top20Var = regVar(10, 4, 110, 30);
+      const mrVar = regVar(60, 40, 112, 82);
+      const bcVar = regVar(18, 86, 102, 134);
+      let whiteBorderCount = 0;
+      for (let y = 30; y < 138; y++) for (let x = 6; x < 114; x++) {
+        const idx = (y * cw + x) * 4;
+        if (data[idx] > 235 && data[idx+1] > 235 && data[idx+2] > 235) whiteBorderCount++;
+      }
+      const whitePct = whiteBorderCount / (108 * 108);
 
       const isDark = borderMean < 0.44;
       let paperHex = rgbToHex(bgR, bgG, bgB);
@@ -1568,7 +1734,31 @@ What's your favourite Sakha memory? Drop it in the comments 👇
       let showPoppy = !isDark;
       let textAlign = "auto";
 
-      if (topEdgeVar > 0.022 && botEdgeVar > 0.022 && borderVar > 0.026) {
+      if (top20Var < 0.014 && whitePct > 0.025 && tlVar > 0.025 && mrVar > 0.025 && bcVar > 0.025) {
+        layout = "collage-3-polaroid";
+        layoutLabel = "3-Photo Tilted Polaroid Collage";
+        mood = "3-Frame Scrapbook Collage";
+        font = "cormorant";
+        fontLabel = "Cormorant";
+        showPoppy = false;
+        textAlign = "center";
+      } else if (top20Var < 0.018 && whitePct > 0.025 && tlVar > 0.022 && trVar > 0.022 && blVar > 0.022 && brVar > 0.022) {
+        layout = "collage-4-grid";
+        layoutLabel = "4-Photo Grid Collage";
+        mood = "4-Frame Grid Collage";
+        font = "lora";
+        fontLabel = "Lora";
+        showPoppy = false;
+        textAlign = "center";
+      } else if (top20Var < 0.018 && whitePct > 0.022 && ((tlVar > 0.025 && trVar > 0.025 && bcVar < 0.018) || (blVar > 0.025 && brVar > 0.025))) {
+        layout = "collage-2-split";
+        layoutLabel = "2-Photo Polaroid Collage";
+        mood = "2-Frame Collage";
+        font = "lora";
+        fontLabel = "Lora";
+        showPoppy = false;
+        textAlign = "center";
+      } else if (topEdgeVar > 0.022 && botEdgeVar > 0.022 && borderVar > 0.026) {
         layout = "editorial-overlay";
         layoutLabel = "Full-Bleed Magazine Overlay";
         mood = isDark ? "Dark Moody Editorial" : "Full-Bleed Photo Story";
@@ -2217,16 +2407,38 @@ What's your favourite Sakha memory? Drop it in the comments 👇
       state.slides[state.currentIndex].showPoppy = e.target.checked;
       renderCurrent();
     });
+    function setFramePhoto(frameIdx, dataUrl, presetKey = null) {
+      const s = state.slides[state.currentIndex];
+      const isCollage = s.layout === "collage-3-polaroid" || s.layout === "collage-2-split" || s.layout === "collage-4-grid";
+      if (!isCollage || frameIdx === 0) {
+        if (presetKey) { s.photoKey = presetKey; s.customPhoto = null; }
+        else { s.customPhoto = dataUrl; }
+        if (Array.isArray(s.frames) && s.frames[0]) {
+          s.frames[0].photoKey = s.photoKey;
+          s.frames[0].customPhoto = s.customPhoto;
+        }
+      } else {
+        const count = s.layout === "collage-4-grid" ? 4 : s.layout === "collage-3-polaroid" ? 3 : 2;
+        const frames = getSlideFrames(s, count);
+        if (frames[frameIdx]) {
+          if (presetKey) { frames[frameIdx].photoKey = presetKey; frames[frameIdx].customPhoto = null; }
+          else { frames[frameIdx].customPhoto = dataUrl; }
+        }
+      }
+      if (typeof window.__renderQuickPhotoGrid === "function") window.__renderQuickPhotoGrid();
+      renderCurrent();
+    }
+
     document.getElementById("inputPhotoUpload").addEventListener("change", (e) => {
       const file = e.target.files && e.target.files[0];
       if (!file) return;
       const reader = new FileReader();
       reader.onload = (ev) => {
-        state.slides[state.currentIndex].customPhoto = ev.target.result;
-        renderCurrent();
-        showToast("Photo updated on this slide");
+        setFramePhoto(state.activeFrameIndex || 0, ev.target.result);
+        showToast(`Updated Frame ${(state.activeFrameIndex || 0) + 1} photo`);
       };
       reader.readAsDataURL(file);
+      e.target.value = "";
     });
     document.getElementById("btnResetSlide").addEventListener("click", () => {
       state.slides[state.currentIndex] = JSON.parse(JSON.stringify(INITIAL_SLIDES[state.currentIndex]));
@@ -3134,6 +3346,267 @@ What's your favourite Sakha memory? Drop it in the comments 👇
         btnPull.disabled = false;
         btnPull.textContent = "Pull & Reload";
       }
+    });
+  })();
+  </script>
+  <!-- Right-Click Frame Context Menu -->
+  <div id="frameContextMenu" class="hidden fixed z-50 w-52 rounded-xl bg-white border border-stone-200 shadow-xl py-1.5 text-xs text-stone-800">
+    <div id="ctxFrameTitle" class="px-3 py-1 text-[10px] font-bold uppercase tracking-wider text-stone-400 border-b border-stone-100">Frame 1</div>
+    <label class="block px-3 py-1.5 hover:bg-stone-100 cursor-pointer font-medium text-[#a61c1c]">
+      Replace Photo (Upload)...
+      <input id="ctxUploadInput" type="file" accept="image/*" class="hidden" />
+    </label>
+    <div class="px-3 py-1 text-[10px] text-stone-400">Quick Swap Preset:</div>
+    <div class="px-3 pb-1.5 flex gap-1" id="ctxPresetRow"></div>
+    <div class="border-t border-stone-100 mt-1 pt-1">
+      <button type="button" id="ctxRotLeft" class="w-full text-left px-3 py-1.5 hover:bg-stone-100">Rotate -3°</button>
+      <button type="button" id="ctxRotRight" class="w-full text-left px-3 py-1.5 hover:bg-stone-100">Rotate +3°</button>
+      <button type="button" id="ctxResetFrame" class="w-full text-left px-3 py-1.5 hover:bg-stone-100 text-stone-500">Reset Frame Framing</button>
+    </div>
+  </div>
+
+  <script id="collageInteractionScript">
+  (function () {
+    const canvas = document.getElementById("previewCanvas");
+    const ctxMenu = document.getElementById("frameContextMenu");
+    let ctxTargetFrame = 0;
+
+    function hitTestFrame(clientX, clientY) {
+      const rect = canvas.getBoundingClientRect();
+      const cx = ((clientX - rect.left) / rect.width) * canvas.width;
+      const cy = ((clientY - rect.top) / rect.height) * canvas.height;
+      const boxes = window.__lastFrameBoxes || [];
+      // Check in reverse order so top-most overlapping polaroid wins
+      for (let i = boxes.length - 1; i >= 0; i--) {
+        const b = boxes[i];
+        if (cx >= b.x && cx <= b.x + b.w && cy >= b.y && cy <= b.y + b.h) {
+          return b.index;
+        }
+      }
+      return 0;
+    }
+
+    // Update Frame Selector Bar inside Photo & Style tab
+    function renderFrameSelectorBar() {
+      const bar = document.getElementById("frameSelectorBar");
+      const pills = document.getElementById("framePills");
+      if (!bar || !pills) return;
+      const s = state.slides[state.currentIndex];
+      const count = s.layout === "collage-4-grid" ? 4 : s.layout === "collage-3-polaroid" ? 3 : s.layout === "collage-2-split" ? 2 : 1;
+      bar.classList.toggle("hidden", count <= 1);
+      if (count <= 1) { state.activeFrameIndex = 0; return; }
+      if (state.activeFrameIndex >= count) state.activeFrameIndex = 0;
+      pills.innerHTML = "";
+      for (let i = 0; i < count; i++) {
+        const btn = document.createElement("button");
+        btn.type = "button";
+        btn.textContent = `Frame ${i + 1}`;
+        btn.className = i === state.activeFrameIndex
+          ? "px-2.5 py-1 rounded-md bg-[#a61c1c] text-white text-[11px] font-semibold"
+          : "px-2.5 py-1 rounded-md bg-white border border-stone-300 text-stone-700 text-[11px]";
+        btn.addEventListener("click", () => {
+          state.activeFrameIndex = i;
+          renderFrameSelectorBar();
+        });
+        pills.appendChild(btn);
+      }
+    }
+
+    const origSync = window.syncInspector;
+    if (typeof syncInspector === "function") {
+      const _sync = syncInspector;
+      window.syncInspector = function () {
+        _sync();
+        renderFrameSelectorBar();
+      };
+    }
+    setTimeout(renderFrameSelectorBar, 100);
+    document.getElementById("selectLayout").addEventListener("change", () => setTimeout(renderFrameSelectorBar, 20));
+    document.getElementById("btnAddSlide").addEventListener("click", () => setTimeout(renderFrameSelectorBar, 20));
+
+    // Drag-and-drop image file directly onto any collage frame!
+    canvas.addEventListener("dragover", (e) => {
+      e.preventDefault();
+      canvas.style.outline = "3px dashed #a61c1c";
+    });
+    canvas.addEventListener("dragleave", () => {
+      canvas.style.outline = "none";
+    });
+    canvas.addEventListener("drop", (e) => {
+      e.preventDefault();
+      canvas.style.outline = "none";
+      const file = e.dataTransfer && e.dataTransfer.files && e.dataTransfer.files[0];
+      if (!file || !file.type.startsWith("image/")) return;
+      const frameIdx = hitTestFrame(e.clientX, e.clientY);
+      state.activeFrameIndex = frameIdx;
+      const reader = new FileReader();
+      reader.onload = (ev) => {
+        const s = state.slides[state.currentIndex];
+        const count = s.layout === "collage-4-grid" ? 4 : s.layout === "collage-3-polaroid" ? 3 : s.layout === "collage-2-split" ? 2 : 1;
+        if (count <= 1 || frameIdx === 0) {
+          s.customPhoto = ev.target.result;
+          if (Array.isArray(s.frames) && s.frames[0]) s.frames[0].customPhoto = ev.target.result;
+        } else {
+          const frames = getSlideFrames(s, count);
+          frames[frameIdx].customPhoto = ev.target.result;
+        }
+        renderFrameSelectorBar();
+        renderCurrent();
+        showToast(`Dropped photo into Frame ${frameIdx + 1}!`);
+      };
+      reader.readAsDataURL(file);
+    });
+
+    // Drag inside frame to pan photo (posX / posY)
+    let draggingFrame = null, dragStartX = 0, dragStartY = 0, startPosX = 50, startPosY = 50;
+    canvas.addEventListener("mousedown", (e) => {
+      if (e.button !== 0) return;
+      const s = state.slides[state.currentIndex];
+      const boxes = window.__lastFrameBoxes || [];
+      if (boxes.length <= 1 && s.layout !== "editorial-overlay") return;
+      const frameIdx = hitTestFrame(e.clientX, e.clientY);
+      state.activeFrameIndex = frameIdx;
+      renderFrameSelectorBar();
+      const count = s.layout === "collage-4-grid" ? 4 : s.layout === "collage-3-polaroid" ? 3 : s.layout === "collage-2-split" ? 2 : 1;
+      const target = count > 1 ? getSlideFrames(s, count)[frameIdx] : s;
+      draggingFrame = { frameIdx, target, count };
+      dragStartX = e.clientX;
+      dragStartY = e.clientY;
+      startPosX = target.posX ?? 50;
+      startPosY = target.posY ?? 50;
+    });
+    window.addEventListener("mousemove", (e) => {
+      if (!draggingFrame) return;
+      const dx = (e.clientX - dragStartX) * 0.25;
+      const dy = (e.clientY - dragStartY) * 0.25;
+      draggingFrame.target.posX = Math.max(0, Math.min(100, Math.round(startPosX - dx)));
+      draggingFrame.target.posY = Math.max(0, Math.min(100, Math.round(startPosY - dy)));
+      if (draggingFrame.frameIdx === 0) {
+        state.slides[state.currentIndex].posX = draggingFrame.target.posX;
+        state.slides[state.currentIndex].posY = draggingFrame.target.posY;
+      }
+      renderCurrent();
+    });
+    window.addEventListener("mouseup", () => { draggingFrame = null; });
+
+    // Right-click Context Menu on any frame!
+    canvas.addEventListener("contextmenu", (e) => {
+      e.preventDefault();
+      ctxTargetFrame = hitTestFrame(e.clientX, e.clientY);
+      state.activeFrameIndex = ctxTargetFrame;
+      renderFrameSelectorBar();
+      document.getElementById("ctxFrameTitle").textContent = `Frame ${ctxTargetFrame + 1}`;
+
+      const row = document.getElementById("ctxPresetRow");
+      row.innerHTML = "";
+      ["cover", "sessions", "unsung", "village", "meetups"].forEach((k) => {
+        const b = document.createElement("button");
+        b.type = "button";
+        b.className = "w-7 h-7 rounded overflow-hidden border border-stone-300 hover:border-[#a61c1c]";
+        b.title = k;
+        b.innerHTML = `<img src="${ASSETS[k]}" class="w-full h-full object-cover" />`;
+        b.addEventListener("click", () => {
+          const s = state.slides[state.currentIndex];
+          const count = s.layout === "collage-4-grid" ? 4 : s.layout === "collage-3-polaroid" ? 3 : s.layout === "collage-2-split" ? 2 : 1;
+          if (count <= 1 || ctxTargetFrame === 0) {
+            s.photoKey = k; s.customPhoto = null;
+          } else {
+            const frames = getSlideFrames(s, count);
+            frames[ctxTargetFrame].photoKey = k;
+            frames[ctxTargetFrame].customPhoto = null;
+          }
+          ctxMenu.classList.add("hidden");
+          renderCurrent();
+          showToast(`Frame ${ctxTargetFrame + 1} → ${k}`);
+        });
+        row.appendChild(b);
+      });
+
+      ctxMenu.style.left = `${Math.min(window.innerWidth - 220, e.clientX)}px`;
+      ctxMenu.style.top = `${Math.min(window.innerHeight - 240, e.clientY)}px`;
+      ctxMenu.classList.remove("hidden");
+    });
+
+    document.addEventListener("click", (e) => {
+      if (!ctxMenu.contains(e.target)) ctxMenu.classList.add("hidden");
+    });
+
+    document.getElementById("ctxUploadInput").addEventListener("change", (e) => {
+      const file = e.target.files && e.target.files[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = (ev) => {
+        const s = state.slides[state.currentIndex];
+        const count = s.layout === "collage-4-grid" ? 4 : s.layout === "collage-3-polaroid" ? 3 : s.layout === "collage-2-split" ? 2 : 1;
+        if (count <= 1 || ctxTargetFrame === 0) {
+          s.customPhoto = ev.target.result;
+        } else {
+          getSlideFrames(s, count)[ctxTargetFrame].customPhoto = ev.target.result;
+        }
+        ctxMenu.classList.add("hidden");
+        renderCurrent();
+        showToast(`Replaced Frame ${ctxTargetFrame + 1} photo`);
+      };
+      reader.readAsDataURL(file);
+      e.target.value = "";
+    });
+
+    function adjustCtxFrame(deltaRot, reset = false) {
+      const s = state.slides[state.currentIndex];
+      const count = s.layout === "collage-4-grid" ? 4 : s.layout === "collage-3-polaroid" ? 3 : s.layout === "collage-2-split" ? 2 : 1;
+      const target = count > 1 ? getSlideFrames(s, count)[ctxTargetFrame] : s;
+      if (reset) {
+        target.zoom = 1; target.posX = 50; target.posY = 50; target.rotate = 0;
+        if (ctxTargetFrame === 0) s.photoRotate = 0;
+      } else {
+        target.rotate = (target.rotate || 0) + deltaRot;
+        if (ctxTargetFrame === 0) s.photoRotate = target.rotate;
+      }
+      ctxMenu.classList.add("hidden");
+      renderCurrent();
+    }
+    document.getElementById("ctxRotLeft").addEventListener("click", () => adjustCtxFrame(-3));
+    document.getElementById("ctxRotRight").addEventListener("click", () => adjustCtxFrame(3));
+    document.getElementById("ctxResetFrame").addEventListener("click", () => adjustCtxFrame(0, true));
+
+    // Create Reusable Template from Reference Image!
+    document.getElementById("btnCreateTemplateFromRef").addEventListener("click", () => {
+      const st = state.refStyle;
+      if (!st) { showToast("Upload a reference image first"); return; }
+      const name = prompt("Name your new template from this ref:", st.mood || "Ref Template");
+      if (!name || !name.trim()) return;
+      const tpl = {
+        id: "tpl_ref_" + Date.now(),
+        name: name.trim(),
+        handle: document.getElementById("igAccountHandle").textContent.trim() || "sakhafellowship",
+        location: document.getElementById("igAccountLocation").textContent.trim() || "Vadodara, Gujarat",
+        paperColor: st.paperHex,
+        accentColor: st.accentHex,
+        textColor: st.textHex,
+        mutedColor: st.mutedHex,
+        isDarkTheme: st.isDark,
+        slides: [{
+          id: Date.now(),
+          label: "Ref Slide",
+          layout: st.layout,
+          tag: "New Post",
+          showTag: st.layout !== "collage-3-polaroid",
+          body: "Write your story or quote here...",
+          footer: "@" + (document.getElementById("igAccountHandle").textContent.trim() || "sakhafellowship"),
+          font: st.font || "lora",
+          fontSize: 40,
+          photoKey: "cover",
+          customPhoto: null,
+          zoom: 1.0, posX: 50, posY: 50,
+          showPoppy: st.showPoppy,
+          poppyKey: "poppy1",
+          textAlign: st.textAlign || "auto"
+        }]
+      };
+      const list = JSON.parse(localStorage.getItem("uis_templates_v1") || "[]");
+      list.unshift(tpl);
+      localStorage.setItem("uis_templates_v1", JSON.stringify(list));
+      showToast(`Saved "${tpl.name}" to Templates (+ New Post / Templates)!`);
     });
   })();
   </script>
