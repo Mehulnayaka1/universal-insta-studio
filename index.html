@@ -507,9 +507,10 @@
                 <div id="dnaTextHex" class="text-[10px] font-mono text-stone-400">#1d1b18</div>
               </div>
             </div>
-            <div class="flex flex-wrap items-center justify-between gap-2 text-[11px] text-stone-600 pt-0.5">
-              <span>Layout: <strong id="dnaLayoutName" class="text-stone-900">Editorial Overlay</strong></span>
-              <span>Font: <strong id="dnaFontName" class="text-stone-900">Lora</strong></span>
+            <div class="grid grid-cols-3 gap-1.5 text-[11px] text-stone-600 pt-0.5">
+              <span class="truncate">Layout: <strong id="dnaLayoutName" class="text-stone-900">Editorial</strong></span>
+              <span class="truncate">Font: <strong id="dnaFontName" class="text-stone-900">Lora</strong></span>
+              <span class="truncate">Element: <strong id="dnaElementName" class="text-stone-900">Poppy</strong></span>
             </div>
             <div id="dnaPaletteRow" class="hidden pt-1 border-t border-stone-200/70">
               <div class="flex items-center justify-between text-[10px] text-stone-500 mb-1.5">
@@ -1277,6 +1278,12 @@ What's your favourite Sakha memory? Drop it in the comments 👇
           { index: 1, x: Math.round(495 * sx), y: Math.round(388 * sy), w: Math.round(525 * sx), h: Math.round(365 * sy), tilt: 3.1 },
           { index: 2, x: Math.round(150 * sx), y: Math.round(742 * sy), w: Math.round(745 * sx), h: Math.round(485 * sy), tilt: 2.2 }
         ];
+        if (slide.showPoppy && poppyImg) {
+          drawSlideElement(ctx, poppyImg, Math.round(-60 * sx), Math.round(15 * sy), Math.round(310 * Math.min(sx, sy)), Math.round(410 * Math.min(sx, sy)), slide);
+        }
+        if (slide.showPoppy && poppyImg) {
+          drawSlideElement(ctx, poppyImg, Math.round(740 * sx), Math.round(40 * sy), Math.round(320 * Math.min(sx, sy)), Math.round(420 * Math.min(sx, sy)), slide);
+        }
         boxes.forEach((b, i) => drawTiltedPolaroid(ctx, imgs[i], b.x, b.y, b.w, b.h, b.tilt, frames[i], slide.photoRadius || 0));
         if (canvas.id === "previewCanvas") window.__lastFrameBoxes = boxes;
 
@@ -1725,70 +1732,58 @@ What's your favourite Sakha memory? Drop it in the comments 👇
       }
       const palette = [paperHex, accentHex, ...sortedAccents.filter((c) => c !== accentHex && c !== paperHex)].slice(0, 5);
 
-      // Smart 7-layout detection from spatial & edge variance
+      // Measure warmth, saturation, and botanical/floral accent density in margins
+      const warmth = (bgR - bgB) / 255; // positive = warm cream/peach, negative/zero = cool white/blue/gray
+      let floralPixels = 0;
+      for (let y = 0; y < ch; y++) for (let x = 0; x < cw; x++) {
+        const idx = (y * cw + x) * 4;
+        const r = data[idx], g = data[idx + 1], b = data[idx + 2];
+        const { h, s, l } = rgbToHsl(r, g, b);
+        const isRedOrGreenBotanical = ((h < 25 || h > 335) && s > 0.42 && l > 0.22 && l < 0.65) || (h > 75 && h < 155 && s > 0.28 && l > 0.2 && l < 0.55);
+        if (isRedOrGreenBotanical && (x < cw * 0.35 || x > cw * 0.65)) floralPixels++;
+      }
+      const hasBotanical = !isDark && (floralPixels / (cw * ch) > 0.018);
+
+      // Smart 10-layout detection from spatial & edge variance
       let layout = "poppy-left-photo-bottom";
       let layoutLabel = "Quote Top-Right · Photo Bottom";
       let mood = "Warm Editorial";
-      let font = "lora";
-      let fontLabel = "Lora";
-      let showPoppy = !isDark;
       let textAlign = "auto";
 
       if (top20Var < 0.014 && whitePct > 0.025 && tlVar > 0.025 && mrVar > 0.025 && bcVar > 0.025) {
         layout = "collage-3-polaroid";
         layoutLabel = "3-Photo Tilted Polaroid Collage";
         mood = "3-Frame Scrapbook Collage";
-        font = "cormorant";
-        fontLabel = "Cormorant";
-        showPoppy = false;
         textAlign = "center";
       } else if (top20Var < 0.018 && whitePct > 0.025 && tlVar > 0.022 && trVar > 0.022 && blVar > 0.022 && brVar > 0.022) {
         layout = "collage-4-grid";
         layoutLabel = "4-Photo Grid Collage";
         mood = "4-Frame Grid Collage";
-        font = "lora";
-        fontLabel = "Lora";
-        showPoppy = false;
         textAlign = "center";
       } else if (top20Var < 0.018 && whitePct > 0.022 && ((tlVar > 0.025 && trVar > 0.025 && bcVar < 0.018) || (blVar > 0.025 && brVar > 0.025))) {
         layout = "collage-2-split";
         layoutLabel = "2-Photo Polaroid Collage";
         mood = "2-Frame Collage";
-        font = "lora";
-        fontLabel = "Lora";
-        showPoppy = false;
         textAlign = "center";
       } else if (topEdgeVar > 0.022 && botEdgeVar > 0.022 && borderVar > 0.026) {
         layout = "editorial-overlay";
         layoutLabel = "Full-Bleed Magazine Overlay";
         mood = isDark ? "Dark Moody Editorial" : "Full-Bleed Photo Story";
-        font = "playfair";
-        fontLabel = "Playfair";
-        showPoppy = false;
         textAlign = "left";
       } else if (topEdgeVar > 0.022 && botEdgeVar < 0.015 && topVar > botVar * 1.55) {
         layout = "wave-cover";
         layoutLabel = "Top Photo + Wave Banner";
         mood = "Editorial Wave Cover";
-        font = "lora";
-        fontLabel = "Lora";
-        showPoppy = false;
         textAlign = "center";
       } else if (borderVar < 0.012 && topVar < 0.018 && botVar < 0.018) {
         layout = "closing-card";
         layoutLabel = "Minimal Centered Card";
         mood = isDark ? "Noir Minimal" : "Clean Typographic";
-        font = "cormorant";
-        fontLabel = "Cormorant";
-        showPoppy = !isDark;
         textAlign = "center";
       } else if (topVar > botVar * 1.32) {
         layout = "photo-top-poppy-right";
         layoutLabel = "Photo Top · Quote Bottom";
         mood = isDark ? "Dark Photo Top" : "Scrapbook Botanical";
-        font = "cormorant";
-        fontLabel = "Cormorant";
-        showPoppy = !isDark;
         textAlign = "left";
       } else if (botVar > topVar * 1.32) {
         if (trVar > tlVar * 1.15) {
@@ -1799,18 +1794,38 @@ What's your favourite Sakha memory? Drop it in the comments 👇
           layoutLabel = "Quote Top-Right · Photo Bottom";
         }
         mood = "Warm Editorial";
-        font = "lora";
-        fontLabel = "Lora";
-        showPoppy = !isDark;
         textAlign = "left";
       } else {
         layout = "polaroid-frame";
         layoutLabel = isDark ? "Dark Framed Card" : "Framed Polaroid Card";
         mood = isDark ? "Dark Minimalist" : "Clean Minimalist";
-        font = centerVar > 0.02 ? "playfair" : "inter";
-        fontLabel = centerVar > 0.02 ? "Playfair" : "Inter";
-        showPoppy = false;
         textAlign = "left";
+      }
+
+      // Independent Font Detection from color temperature, contrast, and layout mood
+      let font = "lora", fontLabel = "Lora";
+      if (isDark && borderVar > 0.026) {
+        font = "playfair"; fontLabel = "Playfair";
+      } else if (isDark) {
+        font = "space"; fontLabel = "Space Grotesk";
+      } else if (warmth < 0.015 && borderVar < 0.015) {
+        font = "inter"; fontLabel = "Inter";
+      } else if (layout.startsWith("collage-") || layout === "closing-card") {
+        font = warmth > 0.02 ? "cormorant" : "dmserif";
+        fontLabel = warmth > 0.02 ? "Cormorant" : "DM Serif";
+      } else if (acHsl.s > 0.65 && warmth > 0.04) {
+        font = "dmserif"; fontLabel = "DM Serif";
+      } else if (hasBotanical) {
+        font = "lora"; fontLabel = "Lora";
+      }
+
+      // Independent Element Detection (Poppy 1, Paired Poppies, Emblem, or None)
+      let showPoppy = hasBotanical;
+      let poppyKey = trVar > tlVar ? "poppy2" : "poppy1";
+      let elementLabel = !showPoppy ? "None" : poppyKey === "poppy2" ? "Paired Poppies" : "Poppy 1";
+      if (layout === "closing-card" && !isDark && !hasBotanical) {
+        showPoppy = false;
+        elementLabel = "Sakha Emblem";
       }
 
       const nw = img.naturalWidth || img.width || 1080;
@@ -1826,7 +1841,7 @@ What's your favourite Sakha memory? Drop it in the comments 👇
         if (ratio >= 1) { targetH = 1080; targetW = Math.round(1080 * ratio); }
         else { targetW = 1080; targetH = Math.round(1080 / ratio); }
       }
-      return { paperHex, accentHex, textHex, mutedHex, isDark, layout, layoutLabel, mood, font, fontLabel, showPoppy, textAlign, palette, refRatioLabel, targetW, targetH };
+      return { paperHex, accentHex, textHex, mutedHex, isDark, layout, layoutLabel, mood, font, fontLabel, showPoppy, poppyKey, elementLabel, textAlign, palette, refRatioLabel, targetW, targetH };
     }
 
     function renderRefDnaUI(style) {
@@ -1840,6 +1855,8 @@ What's your favourite Sakha memory? Drop it in the comments 👇
       document.getElementById("dnaTextHex").textContent = style.textHex;
       document.getElementById("dnaLayoutName").textContent = style.layoutLabel;
       document.getElementById("dnaFontName").textContent = style.fontLabel;
+      const elName = document.getElementById("dnaElementName");
+      if (elName) elName.textContent = style.elementLabel || (style.showPoppy ? "Poppy" : "None");
       document.getElementById("btnApplyRefStyle").disabled = false;
 
       const ratioPrompt = document.getElementById("refRatioPrompt");
@@ -1927,6 +1944,7 @@ What's your favourite Sakha memory? Drop it in the comments 👇
           delete s.bgColorOverride;
           s.font = style.font;
           s.showPoppy = idx === 0 && style.layout === "wave-cover" ? false : style.showPoppy;
+          if (style.poppyKey) s.poppyKey = style.poppyKey;
         } else if (matchElements) {
           s.accentColorOverride = style.accentHex;
           s.showPoppy = style.showPoppy;
