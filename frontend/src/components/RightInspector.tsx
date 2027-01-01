@@ -43,6 +43,7 @@ export function RightInspector() {
   } = useEditorStore()
 
   const [cuttingOut, setCuttingOut] = useState(false)
+  const [mobileTab, setMobileTab] = useState<'edit' | 'layers'>('layers')
   const selected = layers.find((l) => l.id === selectedIds[0])
   const orderedLayers = [...layers].sort((a, b) => b.zIndex - a.zIndex)
 
@@ -74,9 +75,25 @@ export function RightInspector() {
   }
 
   return (
-    <aside className="w-full sm:w-80 bg-white border-l border-slate-200 flex flex-col h-full shrink-0 text-slate-800">
+    <aside className="w-full lg:w-80 bg-white border-l border-slate-200 flex flex-col h-full shrink-0 text-slate-800">
+      {/* Mobile Sub-tabs: Edit Selected vs Layers List */}
+      <div className="lg:hidden grid grid-cols-2 border-b border-slate-200 bg-slate-50 text-xs font-semibold shrink-0">
+        <button
+          onClick={() => setMobileTab('layers')}
+          className={`py-2.5 ${mobileTab === 'layers' ? 'bg-white text-violet-700 border-b-2 border-violet-600' : 'text-slate-500'}`}
+        >
+          Layers ({layers.length})
+        </button>
+        <button
+          onClick={() => setMobileTab('edit')}
+          className={`py-2.5 ${mobileTab === 'edit' ? 'bg-white text-violet-700 border-b-2 border-violet-600' : 'text-slate-500'}`}
+        >
+          {selected ? `Edit ${selected.type}` : 'Properties'}
+        </button>
+      </div>
+
       {/* Properties Section */}
-      <div className="p-3 border-b border-slate-200 overflow-y-auto max-h-[58%] space-y-3">
+      <div className={`${mobileTab === 'edit' ? 'flex-1' : 'hidden'} lg:block p-3 border-b border-slate-200 overflow-y-auto lg:max-h-[58%] space-y-3`}>
         <div className="flex items-center justify-between">
           <span className="text-xs font-semibold uppercase tracking-wider text-slate-500">
             {selected ? `${selected.type} Properties` : 'Inspector'}
@@ -458,8 +475,8 @@ export function RightInspector() {
       </div>
 
       {/* Layers List */}
-      <div className="p-3 flex-1 overflow-y-auto space-y-1.5">
-        <div className="text-xs font-semibold uppercase tracking-wider text-slate-500 mb-2">
+      <div className={`${mobileTab === 'layers' ? 'flex-1' : 'hidden'} lg:block p-3 lg:flex-1 overflow-y-auto space-y-2 lg:space-y-1.5`}>
+        <div className="hidden lg:block text-xs font-semibold uppercase tracking-wider text-slate-500 mb-2">
           Layers ({layers.length})
         </div>
         {orderedLayers.map((l) => {
@@ -468,7 +485,7 @@ export function RightInspector() {
           return (
             <div
               key={l.id}
-              onClick={(e) =>
+              onClick={(e) => {
                 selectLayers(
                   e.shiftKey
                     ? isSel
@@ -476,8 +493,9 @@ export function RightInspector() {
                       : [...selectedIds, l.id]
                     : [l.id]
                 )
-              }
-              className={`flex items-center gap-1.5 px-2 py-1.5 rounded-lg text-xs cursor-pointer border ${
+                setMobileTab('edit')
+              }}
+              className={`flex items-center gap-2 px-3 py-2.5 lg:px-2 lg:py-1.5 rounded-xl lg:rounded-lg text-sm lg:text-xs cursor-pointer border ${
                 isSel ? 'bg-violet-50 border-violet-400 text-violet-950 font-medium' : 'bg-white border-slate-200 text-slate-700 hover:border-slate-300'
               }`}
             >

@@ -186,8 +186,8 @@ export default function App() {
   return (
     <div className="h-[100dvh] w-screen flex flex-col bg-[#eef0f4] text-slate-800 select-none overflow-hidden">
       {/* Clean Light Canva-style Top Toolbar */}
-      <header className="h-13 border-b border-slate-200 bg-white px-2.5 flex items-center gap-1.5 shrink-0 overflow-x-auto">
-        <div className="flex items-center gap-1.5 pr-2 border-r border-slate-200 shrink-0">
+      <header className="h-14 border-b border-slate-200 bg-white px-3 flex items-center gap-2 shrink-0">
+        <div className="hidden sm:flex items-center gap-1.5 pr-2 border-r border-slate-200 shrink-0">
           <div className="w-7 h-7 rounded-lg bg-gradient-to-tr from-violet-600 to-cyan-500 flex items-center justify-center">
             <Layers className="w-4 h-4 text-white" />
           </div>
@@ -195,89 +195,91 @@ export default function App() {
         </div>
 
         {/* Scan Reference Post */}
-        <label className="flex items-center gap-1 bg-violet-600 hover:bg-violet-500 text-white text-xs font-medium px-2.5 py-1.5 rounded-lg cursor-pointer transition shrink-0 shadow-2xs">
-          <Sparkles className="w-3.5 h-3.5" />
-          {isAnalyzing ? 'Scanning...' : 'Scan Ref'}
+        <label className="flex items-center gap-1.5 bg-violet-600 hover:bg-violet-500 text-white text-sm lg:text-xs font-medium px-3 py-2 lg:py-1.5 rounded-xl lg:rounded-lg cursor-pointer transition shrink-0 shadow-2xs">
+          <Sparkles className="w-4 h-4 lg:w-3.5 lg:h-3.5" />
+          <span>{isAnalyzing ? 'Scanning...' : 'Scan Ref'}</span>
           <input type="file" accept="image/png,image/jpeg,image/webp" onChange={handleUploadRef} className="hidden" />
         </label>
 
-        <div className="flex items-center gap-1 bg-slate-50 border border-slate-200 rounded-lg px-2 py-1 text-xs shrink-0">
-          <span className="text-slate-500">Frames:</span>
-          <input
-            type="number"
-            min={1}
-            max={12}
-            placeholder="Auto"
-            value={targetFrames}
-            onChange={(e) => setTargetFrames(e.target.value)}
-            className="w-9 bg-transparent text-slate-900 focus:outline-none text-center"
-          />
+        {/* Desktop-only quick controls (accessible cleanly without crowding mobile) */}
+        <div className="hidden lg:flex items-center gap-1.5">
+          <div className="flex items-center gap-1 bg-slate-50 border border-slate-200 rounded-lg px-2 py-1 text-xs shrink-0">
+            <span className="text-slate-500">Frames:</span>
+            <input
+              type="number"
+              min={1}
+              max={12}
+              placeholder="Auto"
+              value={targetFrames}
+              onChange={(e) => setTargetFrames(e.target.value)}
+              className="w-9 bg-transparent text-slate-900 focus:outline-none text-center"
+            />
+            {refImageBase64 && (
+              <button
+                onClick={() => runVisionScan(refImageBase64, targetFrames ? parseInt(targetFrames, 10) : undefined)}
+                title="Re-scan with target frame count"
+                className="text-violet-600 hover:text-violet-500"
+              >
+                <RefreshCw className="w-3.5 h-3.5" />
+              </button>
+            )}
+          </div>
+
+          <select
+            value={`${width}x${height}`}
+            onChange={(e) => {
+              const [w, h] = e.target.value.split('x').map(Number)
+              if (w && h) setCanvasSize(w, h, true)
+            }}
+            className="bg-slate-50 border border-slate-200 rounded-lg px-2 py-1.5 text-xs text-slate-700 shrink-0 max-w-[140px]"
+          >
+            {SIZE_PRESETS.map((p) => (
+              <option key={p.label} value={`${p.width}x${p.height}`}>
+                {p.width}×{p.height}
+              </option>
+            ))}
+            {!SIZE_PRESETS.some((p) => p.width === width && p.height === height) && (
+              <option value={`${width}x${height}`}>
+                {width}×{height}
+              </option>
+            )}
+          </select>
+
           {refImageBase64 && (
-            <button
-              onClick={() => runVisionScan(refImageBase64, targetFrames ? parseInt(targetFrames, 10) : undefined)}
-              title="Re-scan with target frame count"
-              className="text-violet-600 hover:text-violet-500"
-            >
-              <RefreshCw className="w-3.5 h-3.5" />
-            </button>
+            <div className="flex items-center gap-1 bg-slate-50 border border-slate-200 rounded-lg px-2 py-1 text-xs shrink-0">
+              <span className="text-slate-500">Overlay:</span>
+              <input
+                type="range"
+                min={0}
+                max={1}
+                step={0.05}
+                value={refOpacity}
+                onChange={(e) => setRefOpacity(Number(e.target.value))}
+                className="w-14 accent-amber-500"
+              />
+              <span className="w-7 text-right font-mono text-[11px]">{Math.round(refOpacity * 100)}%</span>
+            </div>
           )}
+
+          <button
+            onClick={() => {
+              setDrawMode(!drawMode)
+              setMobilePanel('canvas')
+            }}
+            className={`flex items-center gap-1 text-xs px-2 py-1.5 rounded-lg border shrink-0 ${
+              drawMode ? 'bg-violet-600 border-violet-600 text-white' : 'bg-white border-slate-200 text-slate-700 hover:bg-slate-50'
+            }`}
+            title="Draw a missing photo frame box on canvas"
+          >
+            <SquareDashedMousePointer className="w-3.5 h-3.5" /> <span className="hidden xl:inline">Draw Box</span>
+          </button>
         </div>
 
-        {/* Size Presets */}
-        <select
-          value={`${width}x${height}`}
-          onChange={(e) => {
-            const [w, h] = e.target.value.split('x').map(Number)
-            if (w && h) setCanvasSize(w, h, true)
-          }}
-          className="bg-slate-50 border border-slate-200 rounded-lg px-2 py-1.5 text-xs text-slate-700 shrink-0 max-w-[140px]"
-        >
-          {SIZE_PRESETS.map((p) => (
-            <option key={p.label} value={`${p.width}x${p.height}`}>
-              {p.width}×{p.height}
-            </option>
-          ))}
-          {!SIZE_PRESETS.some((p) => p.width === width && p.height === height) && (
-            <option value={`${width}x${height}`}>
-              {width}×{height}
-            </option>
-          )}
-        </select>
-
-        {refImageBase64 && (
-          <div className="flex items-center gap-1 bg-slate-50 border border-slate-200 rounded-lg px-2 py-1 text-xs shrink-0">
-            <span className="text-slate-500">Overlay:</span>
-            <input
-              type="range"
-              min={0}
-              max={1}
-              step={0.05}
-              value={refOpacity}
-              onChange={(e) => setRefOpacity(Number(e.target.value))}
-              className="w-14 accent-amber-500"
-            />
-            <span className="w-7 text-right font-mono text-[11px]">{Math.round(refOpacity * 100)}%</span>
-          </div>
-        )}
-
-        <button
-          onClick={() => {
-            setDrawMode(!drawMode)
-            setMobilePanel('canvas')
-          }}
-          className={`flex items-center gap-1 text-xs px-2 py-1.5 rounded-lg border shrink-0 ${
-            drawMode ? 'bg-violet-600 border-violet-600 text-white' : 'bg-white border-slate-200 text-slate-700 hover:bg-slate-50'
-          }`}
-          title="Draw a missing photo frame box on canvas"
-        >
-          <SquareDashedMousePointer className="w-3.5 h-3.5" /> <span className="hidden xl:inline">Draw Box</span>
-        </button>
-
-        <div className="ml-auto flex items-center gap-1 shrink-0">
-          <button onClick={undo} className="p-1.5 rounded-lg hover:bg-slate-100 text-slate-600" title="Undo (Ctrl+Z)">
+        <div className="ml-auto flex items-center gap-1.5 shrink-0">
+          <button onClick={undo} className="p-2 lg:p-1.5 rounded-lg hover:bg-slate-100 text-slate-700" title="Undo (Ctrl+Z)">
             <Undo2 className="w-4 h-4" />
           </button>
-          <button onClick={redo} className="p-1.5 rounded-lg hover:bg-slate-100 text-slate-600" title="Redo (Ctrl+Shift+Z)">
+          <button onClick={redo} className="p-2 lg:p-1.5 rounded-lg hover:bg-slate-100 text-slate-700" title="Redo (Ctrl+Shift+Z)">
             <Redo2 className="w-4 h-4" />
           </button>
 
@@ -294,7 +296,7 @@ export default function App() {
           <button
             onClick={openInstaPreview}
             title="Preview post inside Instagram Feed"
-            className="flex items-center gap-1 bg-pink-600 hover:bg-pink-500 text-white text-xs px-2 py-1.5 rounded-lg"
+            className="hidden sm:flex items-center gap-1 bg-pink-600 hover:bg-pink-500 text-white text-xs px-2.5 py-1.5 rounded-lg"
           >
             <Smartphone className="w-3.5 h-3.5" /> <span className="hidden lg:inline">IG</span>
           </button>
@@ -308,9 +310,9 @@ export default function App() {
                 }
               }}
               title="Send this design to your active IG Preview slide"
-              className="flex items-center gap-1 bg-[#a61c1c] hover:bg-[#8c1616] text-white text-xs font-semibold px-2.5 py-1.5 rounded-lg shadow-2xs"
+              className="flex items-center gap-1 bg-[#a61c1c] hover:bg-[#8c1616] text-white text-sm lg:text-xs font-semibold px-3 py-2 lg:py-1.5 rounded-xl lg:rounded-lg shadow-2xs"
             >
-              Apply to IG
+              Apply
             </button>
           )}
 
@@ -318,7 +320,7 @@ export default function App() {
             onClick={handleSelfUpdate}
             disabled={updatingServer}
             title="Pull latest updates from GitHub & restart server"
-            className="flex items-center gap-1 bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs px-2 py-1.5 rounded-lg disabled:opacity-50"
+            className="hidden lg:flex items-center gap-1 bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs px-2 py-1.5 rounded-lg disabled:opacity-50"
           >
             <RefreshCw className={`w-3.5 h-3.5 text-sky-600 ${updatingServer ? 'animate-spin' : ''}`} />
           </button>
@@ -326,7 +328,7 @@ export default function App() {
           <button
             onClick={handleSaveToLibrary}
             title="Save Template (Ctrl+S)"
-            className="flex items-center gap-1 bg-slate-100 hover:bg-slate-200 text-slate-800 text-xs px-2 py-1.5 rounded-lg"
+            className="hidden sm:flex items-center gap-1 bg-slate-100 hover:bg-slate-200 text-slate-800 text-xs px-2.5 py-1.5 rounded-lg"
           >
             <Save className="w-3.5 h-3.5 text-emerald-600" /> <span className="hidden md:inline">Save</span>
           </button>
@@ -334,18 +336,18 @@ export default function App() {
           <div className="relative">
             <button
               onClick={() => setExportMenuOpen(!exportMenuOpen)}
-              className="flex items-center gap-1 bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-medium px-3 py-1.5 rounded-lg"
+              className="flex items-center gap-1.5 bg-emerald-600 hover:bg-emerald-500 text-white text-sm lg:text-xs font-medium px-3 py-2 lg:py-1.5 rounded-xl lg:rounded-lg"
             >
-              <Download className="w-3.5 h-3.5" /> Export
+              <Download className="w-4 h-4 lg:w-3.5 lg:h-3.5" /> Export
             </button>
             {exportMenuOpen && (
-              <div className="absolute right-0 mt-1 w-44 bg-white border border-slate-200 rounded-xl shadow-xl py-1 z-50 text-xs text-slate-800">
+              <div className="absolute right-0 mt-1 w-48 bg-white border border-slate-200 rounded-xl shadow-xl py-1 z-50 text-sm lg:text-xs text-slate-800">
                 <button
                   onClick={() => {
                     exportStageImage(stageRef.current, 'png', width, height)
                     setExportMenuOpen(false)
                   }}
-                  className="w-full text-left px-3 py-2 hover:bg-slate-100"
+                  className="w-full text-left px-3.5 py-2.5 lg:py-2 hover:bg-slate-100"
                 >
                   Export PNG
                 </button>
@@ -354,7 +356,7 @@ export default function App() {
                     exportStageImage(stageRef.current, 'jpeg', width, height)
                     setExportMenuOpen(false)
                   }}
-                  className="w-full text-left px-3 py-2 hover:bg-slate-100"
+                  className="w-full text-left px-3.5 py-2.5 lg:py-2 hover:bg-slate-100"
                 >
                   Export JPG
                 </button>
@@ -363,7 +365,7 @@ export default function App() {
                     exportLayeredPsd(width, height, backgroundColor, cleanBgBase64, layers)
                     setExportMenuOpen(false)
                   }}
-                  className="w-full text-left px-3 py-2 hover:bg-slate-100"
+                  className="w-full text-left px-3.5 py-2.5 lg:py-2 hover:bg-slate-100"
                 >
                   Export Layered PSD
                 </button>
@@ -372,9 +374,18 @@ export default function App() {
                     exportTemplateJsonFile(exportTemplateJson('Post Template', 'Custom'))
                     setExportMenuOpen(false)
                   }}
-                  className="w-full text-left px-3 py-2 hover:bg-slate-100"
+                  className="w-full text-left px-3.5 py-2.5 lg:py-2 hover:bg-slate-100"
                 >
                   Export template.json
+                </button>
+                <button
+                  onClick={() => {
+                    handleSaveToLibrary()
+                    setExportMenuOpen(false)
+                  }}
+                  className="w-full text-left px-3.5 py-2.5 lg:py-2 hover:bg-slate-100 sm:hidden border-t border-slate-100 font-medium text-emerald-700"
+                >
+                  Save to Team Library
                 </button>
               </div>
             )}
@@ -382,36 +393,65 @@ export default function App() {
         </div>
       </header>
 
-      {/* Main Workspace */}
-      <div className="relative flex-1 flex overflow-hidden">
-        <div className={`${mobilePanel === 'left' ? 'flex absolute inset-0 z-30 w-full' : 'hidden'} lg:static lg:flex lg:w-auto`}>
+      {/* Main Workspace: Split-screen on mobile when editing (Canvas ALWAYS visible!), 3-column on lg+ */}
+      <div className="flex-1 flex flex-col lg:flex-row overflow-hidden min-h-0">
+        {/* Desktop Left Sidebar */}
+        <div className="hidden lg:flex lg:w-auto h-full">
           <LeftSidebar />
         </div>
 
-        <CanvasStage ref={stageRef} onSaveShortcut={handleSaveToLibrary} />
+        {/* Canvas (Always visible! Shrinks cleanly to top 44% on mobile when bottom sheet is open) */}
+        <div
+          className={`min-h-0 flex flex-col overflow-hidden transition-all ${
+            mobilePanel === 'canvas' ? 'flex-1' : 'h-[43dvh] lg:h-auto lg:flex-1 shrink-0 border-b border-slate-200 lg:border-b-0'
+          }`}
+        >
+          <CanvasStage ref={stageRef} onSaveShortcut={handleSaveToLibrary} compactMobile={mobilePanel !== 'canvas'} />
+        </div>
 
-        <div className={`${mobilePanel === 'right' ? 'flex absolute inset-0 z-30 w-full justify-end bg-black/30' : 'hidden'} lg:static lg:flex lg:w-auto`}>
+        {/* Desktop Right Inspector */}
+        <div className="hidden lg:flex lg:w-auto h-full">
           <RightInspector />
         </div>
+
+        {/* Mobile Split Bottom Sheet (Canvas stays live & visible above!) */}
+        {mobilePanel !== 'canvas' && (
+          <div className="lg:hidden flex-1 min-h-0 flex flex-col bg-white rounded-t-2xl shadow-[0_-6px_24px_rgba(0,0,0,0.08)] overflow-hidden">
+            <div className="h-10 px-4 border-b border-slate-200 flex items-center justify-between shrink-0 bg-slate-50/80">
+              <span className="text-xs font-semibold text-slate-700 uppercase tracking-wider">
+                {mobilePanel === 'left' ? 'Templates & Brand' : 'Layers & Edit'}
+              </span>
+              <button
+                onClick={() => setMobilePanel('canvas')}
+                className="px-3 py-1 rounded-full bg-slate-900 text-white text-xs font-semibold"
+              >
+                Done
+              </button>
+            </div>
+            <div className="flex-1 min-h-0 overflow-hidden flex">
+              {mobilePanel === 'left' ? <LeftSidebar /> : <RightInspector />}
+            </div>
+          </div>
+        )}
       </div>
 
-      {/* Mobile Bottom Navigation */}
-      <nav className="lg:hidden h-12 border-t border-slate-200 bg-white grid grid-cols-3 text-xs font-medium shrink-0">
+      {/* Mobile Bottom Navigation (Spacious 56px touch bar) */}
+      <nav className="lg:hidden h-14 border-t border-slate-200 bg-white grid grid-cols-3 text-sm font-medium shrink-0">
         <button
           onClick={() => setMobilePanel('canvas')}
-          className={`flex items-center justify-center gap-1.5 ${mobilePanel === 'canvas' ? 'text-violet-700 bg-violet-50' : 'text-slate-500'}`}
+          className={`flex items-center justify-center gap-1.5 ${mobilePanel === 'canvas' ? 'text-violet-700 bg-violet-50 font-semibold' : 'text-slate-600'}`}
         >
           Canvas
         </button>
         <button
           onClick={() => setMobilePanel(mobilePanel === 'left' ? 'canvas' : 'left')}
-          className={`flex items-center justify-center gap-1.5 ${mobilePanel === 'left' ? 'text-violet-700 bg-violet-50' : 'text-slate-500'}`}
+          className={`flex items-center justify-center gap-1.5 ${mobilePanel === 'left' ? 'text-violet-700 bg-violet-50 font-semibold' : 'text-slate-600'}`}
         >
-          Templates & Brand
+          Templates
         </button>
         <button
           onClick={() => setMobilePanel(mobilePanel === 'right' ? 'canvas' : 'right')}
-          className={`flex items-center justify-center gap-1.5 ${mobilePanel === 'right' ? 'text-violet-700 bg-violet-50' : 'text-slate-500'}`}
+          className={`flex items-center justify-center gap-1.5 ${mobilePanel === 'right' ? 'text-violet-700 bg-violet-50 font-semibold' : 'text-slate-600'}`}
         >
           Layers & Edit
         </button>

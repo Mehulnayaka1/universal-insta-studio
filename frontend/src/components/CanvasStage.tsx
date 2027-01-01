@@ -164,8 +164,10 @@ function PhotoFrameNode({
   )
 }
 
-export const CanvasStage = React.forwardRef<Konva.Stage, { onSaveShortcut?: () => void }>(
-  ({ onSaveShortcut }, ref) => {
+export const CanvasStage = React.forwardRef<
+  Konva.Stage,
+  { onSaveShortcut?: () => void; compactMobile?: boolean }
+>(({ onSaveShortcut, compactMobile }, ref) => {
     const {
       width,
       height,
@@ -335,23 +337,25 @@ export const CanvasStage = React.forwardRef<Konva.Stage, { onSaveShortcut?: () =
     const sortedLayers = [...layers].filter((l) => !l.hidden).sort((a, b) => a.zIndex - b.zIndex)
     const editingLayer = layers.find((l) => l.id === editingTextId)
 
+    const effectiveZoom = compactMobile ? Math.min(zoom, 240 / Math.max(width, height)) : zoom
+
     return (
       <div
         className="relative flex-1 flex flex-col overflow-hidden bg-[#eef0f4]"
         onDragOver={(e) => e.preventDefault()}
         onDrop={handleDropFile}
       >
-        <div className="flex-1 overflow-auto flex items-center justify-center p-6">
+        <div className={`flex-1 overflow-auto flex items-center justify-center ${compactMobile ? 'p-2' : 'p-4 lg:p-6'}`}>
           <div
             className="relative shadow-xl ring-1 ring-slate-300/80 bg-white"
-            style={{ width: width * zoom, height: height * zoom }}
+            style={{ width: width * effectiveZoom, height: height * effectiveZoom }}
           >
             <Stage
               ref={setStageRef}
-              width={width * zoom}
-              height={height * zoom}
-              scaleX={zoom}
-              scaleY={zoom}
+              width={width * effectiveZoom}
+              height={height * effectiveZoom}
+              scaleX={effectiveZoom}
+              scaleY={effectiveZoom}
               onMouseDown={(e) => {
                 setCtxMenu(null)
                 if (drawMode) {
@@ -719,6 +723,7 @@ export const CanvasStage = React.forwardRef<Konva.Stage, { onSaveShortcut?: () =
         </div>
 
         {/* Canva-style Bottom Carousel Pages Strip */}
+        {!compactMobile && (
         <div className="h-14 bg-white/90 border-t border-slate-200 px-4 flex items-center gap-2 overflow-x-auto shrink-0">
           {pages.map((p, idx) => (
             <div
@@ -765,6 +770,7 @@ export const CanvasStage = React.forwardRef<Konva.Stage, { onSaveShortcut?: () =
             <Plus className="w-3.5 h-3.5" /> Add Slide
           </button>
         </div>
+        )}
       </div>
     )
   }
